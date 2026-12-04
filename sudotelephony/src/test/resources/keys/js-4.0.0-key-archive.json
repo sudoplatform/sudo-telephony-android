@@ -1,0 +1,8 @@
+{
+  "namespace": "sudo-telephony",
+  "keyId": "2fbf079b-25b3-46b0-96dc-81cbcb7bd4dd",
+  "plainText": "+14155550123",
+  "algorithm": "AES/GCM/NoPadding",
+  "sealed": "2xB/vdiaS1kU/6Aj4yxlwTA2fmRo0yQDdpYdH+xUH3qXa40c+GCGWw==",
+  "archive": "H4sIAM75EGsCA42P0U7CMBSG36W3rsncENgSL1SUTF1RISPOeNF2XShb19kWRiG8u1006CW33/n/c75zAAvbMhCDpNGMbhQDHkiZwUlTShAfjh7ImNJcNiAOPfDErAbxxwEgLNi8xbRv6k0hoWE1a1eysa7fDx0PSlL6o4jA4IqEcDAkPoyGBYXjS0ooGZFiUBQuPcEGu/Q2i7JbE3VhmdVfyxfyKmykxjnXhYyWCF90Cu3ru3a7q+i1a/1aaysEM4pTZ+bo3DZ0pWTD95jUbl7iWjMP3O9aqcwPMmrDjt55H5wQPN2BFbOQ//NORc7z9U04WyYmXWc8tb6PRNI9L6ogn6ZmNnlYvwvEUfBYoelb9efeYq07qfpd53p/Hr8B9ZEFgrABAAA="
+}

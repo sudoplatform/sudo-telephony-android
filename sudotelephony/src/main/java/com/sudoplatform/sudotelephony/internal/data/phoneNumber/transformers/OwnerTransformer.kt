@@ -9,6 +9,7 @@ package com.sudoplatform.sudotelephony.internal.data.phoneNumber.transformers
 import com.sudoplatform.sudotelephony.graphql.OnPhoneMessageEventSubscription
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumber.OwnerEntity
 import com.sudoplatform.sudotelephony.types.Owner
+import com.sudoplatform.sudotelephony.graphql.fragment.BlockedPhoneNumber as BlockedPhoneNumberFragment
 import com.sudoplatform.sudotelephony.graphql.fragment.PhoneNumber as PhoneNumberFragment
 import com.sudoplatform.sudotelephony.graphql.fragment.SealedPhoneMessage as SealedPhoneMessageFragment
 
@@ -32,6 +33,15 @@ internal object OwnerTransformer {
      * Apollo generates a separate owner type per fragment, so each needs its own mapping.
      */
     fun fromGraphQLToEntity(data: SealedPhoneMessageFragment.Owner): OwnerEntity =
+        OwnerEntity(
+            id = data.id,
+            issuer = data.issuer,
+        )
+
+    /**
+     * Transform the GraphQL [data] of a blocked phone number to its entity type.
+     */
+    fun fromGraphQLToEntity(data: BlockedPhoneNumberFragment.Owner): OwnerEntity =
         OwnerEntity(
             id = data.id,
             issuer = data.issuer,

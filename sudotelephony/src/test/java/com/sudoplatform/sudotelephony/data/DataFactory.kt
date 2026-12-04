@@ -7,18 +7,21 @@
 package com.sudoplatform.sudotelephony.data
 
 import com.amplifyframework.api.graphql.GraphQLResponse
+import com.sudoplatform.sudotelephony.graphql.BlockPhoneNumbersMutation
 import com.sudoplatform.sudotelephony.graphql.DeletePhoneMessagesMutation
 import com.sudoplatform.sudotelephony.graphql.DeprovisionPhoneNumberMutation
 import com.sudoplatform.sudotelephony.graphql.GetPhoneMessageQuery
 import com.sudoplatform.sudotelephony.graphql.GetPhoneNumberQuery
 import com.sudoplatform.sudotelephony.graphql.GetSupportedCountriesForTelephonyQuery
 import com.sudoplatform.sudotelephony.graphql.GetTelephonyConfigQuery
+import com.sudoplatform.sudotelephony.graphql.ListBlockedPhoneNumbersQuery
 import com.sudoplatform.sudotelephony.graphql.ListPhoneMessagesForConversationIdQuery
 import com.sudoplatform.sudotelephony.graphql.ListPhoneMessagesForPhoneNumberIdQuery
 import com.sudoplatform.sudotelephony.graphql.ListPhoneNumbersForSudoIdQuery
 import com.sudoplatform.sudotelephony.graphql.ListPhoneNumbersQuery
 import com.sudoplatform.sudotelephony.graphql.ProvisionPhoneNumberMutation
 import com.sudoplatform.sudotelephony.graphql.SearchAvailablePhoneNumbersQuery
+import com.sudoplatform.sudotelephony.graphql.UnblockPhoneNumbersMutation
 import com.sudoplatform.sudotelephony.graphql.UpdatePhoneMessagesMutation
 import com.sudoplatform.sudotelephony.graphql.type.PhoneMessageDirection
 import com.sudoplatform.sudotelephony.graphql.type.PhoneMessageType
@@ -26,6 +29,7 @@ import com.sudoplatform.sudotelephony.graphql.type.PhoneNumberFailureReason
 import com.sudoplatform.sudotelephony.graphql.type.PhoneNumberState
 import com.sudoplatform.sudotelephony.graphql.type.PhoneNumberType
 import com.sudoplatform.sudotelephony.graphql.fragment.AvailablePhoneNumber as AvailablePhoneNumberFragment
+import com.sudoplatform.sudotelephony.graphql.fragment.BlockedPhoneNumber as BlockedPhoneNumberFragment
 import com.sudoplatform.sudotelephony.graphql.fragment.PhoneNumber as PhoneNumberFragment
 import com.sudoplatform.sudotelephony.graphql.fragment.PhoneNumberSearch as PhoneNumberSearchFragment
 import com.sudoplatform.sudotelephony.graphql.fragment.SealedPhoneMessage as SealedPhoneMessageFragment
@@ -55,7 +59,13 @@ internal object DataFactory {
         GraphQLResponse(null, null)
 
     /** Build a successful response for `GetTelephonyConfig`. */
-    fun getTelephonyConfigQueryResponse(sudoOwnershipProofRequired: Boolean = true): GraphQLResponse<GetTelephonyConfigQuery.Data> =
+    fun getTelephonyConfigQueryResponse(
+        sudoOwnershipProofRequired: Boolean = true,
+        deletePhoneMessagesLimit: Int = 100,
+        updatePhoneMessagesLimit: Int = 100,
+        blockPhoneNumbersLimit: Int = 100,
+        unblockPhoneNumbersLimit: Int = 100,
+    ): GraphQLResponse<GetTelephonyConfigQuery.Data> =
         GraphQLResponse(
             GetTelephonyConfigQuery.Data(
                 getTelephonyConfig =
@@ -69,8 +79,10 @@ internal object DataFactory {
                                 phoneNumberSearchLifetimeMs = 900_000,
                                 listDefaultLimit = 20,
                                 listMaxLimit = 100,
-                                deletePhoneMessagesLimit = 100,
-                                updatePhoneMessagesLimit = 100,
+                                deletePhoneMessagesLimit = deletePhoneMessagesLimit,
+                                updatePhoneMessagesLimit = updatePhoneMessagesLimit,
+                                blockPhoneNumbersLimit = blockPhoneNumbersLimit,
+                                unblockPhoneNumbersLimit = unblockPhoneNumbersLimit,
                             ),
                     ),
             ),
@@ -457,4 +469,104 @@ internal object DataFactory {
     /** Build an error response for `UpdatePhoneMessages`. */
     fun updatePhoneMessagesErrorResponse(error: GraphQLResponse.Error): GraphQLResponse<UpdatePhoneMessagesMutation.Data> =
         GraphQLResponse(null, listOf(error))
+
+    /** Build a [BlockedPhoneNumberFragment] fixture whose sealed value is [EntityDataFactory.sealedAttributeEntity]. */
+    fun blockedPhoneNumberFragment(
+        id: String = "mockBlockId",
+        owners: List<Pair<String, String>> = listOf("mockSudoId" to "sudoplatform.sudoservice"),
+        phoneNumberId: String? = "mockPhoneNumberId",
+        algorithm: String = "AES/GCM/NoPadding",
+        keyId: String = "mockSymmetricKeyId",
+        base64EncodedSealedData: String = EntityDataFactory.SEALED_BLOCKED_NUMBER,
+    ) = BlockedPhoneNumberFragment(
+        id = id,
+        owner = "mockOwner",
+        owners = owners.map { BlockedPhoneNumberFragment.Owner(id = it.first, issuer = it.second) },
+        phoneNumberId = phoneNumberId,
+        sealedValue =
+            BlockedPhoneNumberFragment.SealedValue(
+                algorithm = algorithm,
+                keyId = keyId,
+                plainTextType = "string",
+                base64EncodedSealedData = base64EncodedSealedData,
+            ),
+        version = 1,
+        createdAtEpochMs = EntityDataFactory.CREATED_AT_EPOCH_MS,
+        updatedAtEpochMs = EntityDataFactory.UPDATED_AT_EPOCH_MS,
+    )
+
+    /** Build a successful response for `BlockPhoneNumbers`. */
+    fun blockPhoneNumbersMutationResponse(
+        succeededIds: List<String> = listOf("mockBlockId"),
+        failedIds: List<String> = emptyList(),
+    ): GraphQLResponse<BlockPhoneNumbersMutation.Data> =
+        GraphQLResponse(
+            BlockPhoneNumbersMutation.Data(
+                blockPhoneNumbers =
+                    BlockPhoneNumbersMutation.BlockPhoneNumbers(
+                        succeededIds = succeededIds,
+                        failedIds = failedIds,
+                    ),
+            ),
+            null,
+        )
+
+    /** Build an error response for `BlockPhoneNumbers`. */
+    fun blockPhoneNumbersErrorResponse(error: GraphQLResponse.Error): GraphQLResponse<BlockPhoneNumbersMutation.Data> =
+        GraphQLResponse(null, listOf(error))
+
+    /** Build a response for `BlockPhoneNumbers` carrying neither data nor errors. */
+    fun blockPhoneNumbersEmptyResponse(): GraphQLResponse<BlockPhoneNumbersMutation.Data> = GraphQLResponse(null, null)
+
+    /** Build a successful response for `UnblockPhoneNumbers`. */
+    fun unblockPhoneNumbersMutationResponse(
+        succeededIds: List<String> = listOf("mockBlockId"),
+        failedIds: List<String> = emptyList(),
+    ): GraphQLResponse<UnblockPhoneNumbersMutation.Data> =
+        GraphQLResponse(
+            UnblockPhoneNumbersMutation.Data(
+                unblockPhoneNumbers =
+                    UnblockPhoneNumbersMutation.UnblockPhoneNumbers(
+                        succeededIds = succeededIds,
+                        failedIds = failedIds,
+                    ),
+            ),
+            null,
+        )
+
+    /** Build an error response for `UnblockPhoneNumbers`. */
+    fun unblockPhoneNumbersErrorResponse(error: GraphQLResponse.Error): GraphQLResponse<UnblockPhoneNumbersMutation.Data> =
+        GraphQLResponse(null, listOf(error))
+
+    /** Build a response for `UnblockPhoneNumbers` carrying neither data nor errors. */
+    fun unblockPhoneNumbersEmptyResponse(): GraphQLResponse<UnblockPhoneNumbersMutation.Data> = GraphQLResponse(null, null)
+
+    /** Build a successful response for `ListBlockedPhoneNumbers`. */
+    fun listBlockedPhoneNumbersQueryResponse(
+        blockedPhoneNumbers: List<BlockedPhoneNumberFragment> = listOf(blockedPhoneNumberFragment()),
+        nextToken: String? = null,
+    ): GraphQLResponse<ListBlockedPhoneNumbersQuery.Data> =
+        GraphQLResponse(
+            ListBlockedPhoneNumbersQuery.Data(
+                listBlockedPhoneNumbers =
+                    ListBlockedPhoneNumbersQuery.ListBlockedPhoneNumbers(
+                        items =
+                            blockedPhoneNumbers.map {
+                                ListBlockedPhoneNumbersQuery.Item(
+                                    __typename = "BlockedPhoneNumber",
+                                    blockedPhoneNumber = it,
+                                )
+                            },
+                        nextToken = nextToken,
+                    ),
+            ),
+            null,
+        )
+
+    /** Build an error response for `ListBlockedPhoneNumbers`. */
+    fun listBlockedPhoneNumbersErrorResponse(error: GraphQLResponse.Error): GraphQLResponse<ListBlockedPhoneNumbersQuery.Data> =
+        GraphQLResponse(null, listOf(error))
+
+    /** Build a response for `ListBlockedPhoneNumbers` carrying neither data nor errors. */
+    fun listBlockedPhoneNumbersEmptyResponse(): GraphQLResponse<ListBlockedPhoneNumbersQuery.Data> = GraphQLResponse(null, null)
 }

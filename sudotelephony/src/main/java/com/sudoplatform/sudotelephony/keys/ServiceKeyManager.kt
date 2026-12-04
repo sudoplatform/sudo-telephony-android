@@ -6,10 +6,12 @@
 
 package com.sudoplatform.sudotelephony.keys
 
+import com.sudoplatform.sudotelephony.internal.domain.entities.common.SymmetricSealingAlgorithmEntity
 import com.sudoplatform.sudotelephony.keys.DeviceKeyManager.DeviceKeyManagerException
 
 /**
- * Adds the telephony service's key ring and key pair operations to the local key store.
+ * Adds the telephony service's key ring and key pair operations, and the user's symmetric key,
+ * to the local key store.
  */
 internal interface ServiceKeyManager : DeviceKeyManager {
     /**
@@ -80,6 +82,81 @@ internal interface ServiceKeyManager : DeviceKeyManager {
      */
     @Throws(DeviceKeyManagerException::class)
     fun removeKeyPair(keyId: String)
+
+    /**
+     * Returns the identifier of the user's current symmetric key. Never creates it; see
+     * [getOrCreateSymmetricKey].
+     *
+     * @return The key's identifier, or `null` if none is recorded or the recorded key is not on
+     *  this device.
+     * @throws [DeviceKeyManagerException.KeyOperationFailedException] if the key store cannot
+     *  be read.
+     */
+    @Throws(DeviceKeyManagerException::class)
+    fun getCurrentSymmetricKeyId(): String?
+
+    /**
+     * Returns the user's symmetric key, creating it first if this device does not have it.
+     *
+     * The key's identifier is recorded in the key store, so [exportKeys] and [importKeys]
+     * carry it and [removeAllKeys] clears it. If the recorded key is missing, a new key
+     * replaces it, and the replacement is logged as an error.
+     *
+     * @return The key's identifier, and whether it had to be created.
+     * @throws [DeviceKeyManagerException.KeyOperationFailedException] if the key store cannot
+     *  be read or the key's identifier cannot be recorded.
+     * @throws [DeviceKeyManagerException.KeyGenerationException] if the key cannot be
+     *  generated.
+     */
+    @Throws(DeviceKeyManagerException::class)
+    fun getOrCreateSymmetricKey(): SymmetricKeyResult
+
+    /**
+     * Returns true if this device holds the symmetric key with the identifier [keyId].
+     *
+     * @param keyId [String] Identifier of the symmetric key.
+     * @return True if the symmetric key is held on this device.
+     * @throws [DeviceKeyManagerException.KeyOperationFailedException] if the key store cannot
+     *  be read.
+     */
+    @Throws(DeviceKeyManagerException::class)
+    fun symmetricKeyExists(keyId: String): Boolean
+
+    /**
+     * Seals [plainText] with the symmetric key [keyId], using a new random IV.
+     *
+     * @param keyId [String] Identifier of the symmetric key.
+     * @param plainText [String] The string to seal.
+     * @param algorithm [SymmetricSealingAlgorithmEntity] The symmetric algorithm to seal with.
+     * @return The Base64 encoded sealed value: the IV followed by the ciphertext.
+     * @throws [DeviceKeyManagerException.KeyOperationFailedException] if the value cannot be
+     *  sealed, for example because the key is not on this device.
+     */
+    @Throws(DeviceKeyManagerException::class)
+    fun sealStringWithSymmetricKeyId(
+        keyId: String,
+        plainText: String,
+        algorithm: SymmetricSealingAlgorithmEntity,
+    ): String
+
+    /**
+     * Unseals a value sealed by [sealStringWithSymmetricKeyId], on this or any other
+     * platform's SDK.
+     *
+     * @param keyId [String] Identifier of the symmetric key that sealed the value.
+     * @param sealed [String] The Base64 encoded sealed value.
+     * @param algorithm [SymmetricSealingAlgorithmEntity] The symmetric algorithm the value was
+     *  sealed with.
+     * @return The unsealed UTF-8 string.
+     * @throws [DeviceKeyManagerException.DecryptionException] if the value is not Base64, is
+     *  too short to hold an IV and a ciphertext, cannot be decrypted, or is not UTF-8.
+     */
+    @Throws(DeviceKeyManagerException::class)
+    fun unsealStringWithSymmetricKeyId(
+        keyId: String,
+        sealed: String,
+        algorithm: SymmetricSealingAlgorithmEntity,
+    ): String
 }
 
 /**
@@ -88,5 +165,16 @@ internal interface ServiceKeyManager : DeviceKeyManager {
  */
 internal data class SingletonKeyPairResult(
     val keyPair: KeyPair,
+    val created: Boolean,
+)
+
+/**
+ * The outcome of [ServiceKeyManager.getOrCreateSymmetricKey].
+ *
+ * @property keyId [String] Identifier of the user's current symmetric key.
+ * @property created [Boolean] Whether the symmetric key had to be created.
+ */
+internal data class SymmetricKeyResult(
+    val keyId: String,
     val created: Boolean,
 )

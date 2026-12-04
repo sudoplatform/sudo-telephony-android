@@ -38,7 +38,9 @@ internal class GraphQLConfigurationDataService(
             }
 
             queryResponse.data?.let {
-                return ConfigurationDataTransformer.fromGraphQLToEntity(it.getTelephonyConfig.telephonyConfigurationData)
+                val configurationData = ConfigurationDataTransformer.fromGraphQLToEntity(it.getTelephonyConfig.telephonyConfigurationData)
+                validateBatchLimits(configurationData)
+                return configurationData
             }
             logger.error("no configuration data returned")
             throw ConfigurationDataException.FailedException(
@@ -51,6 +53,29 @@ internal class GraphQLConfigurationDataService(
                     throw ConfigurationDataException.AuthenticationException(cause = e)
                 else -> throw ErrorTransformer.interpretConfigurationDataException(e)
             }
+        }
+    }
+
+    /**
+     * Check that every batch limit in [configurationData] is a positive integer, since a batch
+     * operation cannot split its input into requests of a smaller size.
+     *
+     * @param configurationData [ConfigurationDataEntity] The configuration the service returned.
+     * @throws ConfigurationDataException.FailedException if a batch limit is less than 1.
+     */
+    private fun validateBatchLimits(configurationData: ConfigurationDataEntity) {
+        val batchLimits =
+            listOf(
+                "blockPhoneNumbersLimit" to configurationData.blockPhoneNumbersLimit,
+                "unblockPhoneNumbersLimit" to configurationData.unblockPhoneNumbersLimit,
+                "deletePhoneMessagesLimit" to configurationData.deletePhoneMessagesLimit,
+                "updatePhoneMessagesLimit" to configurationData.updatePhoneMessagesLimit,
+            )
+        batchLimits.firstOrNull { (_, value) -> value < 1 }?.let { (name, value) ->
+            logger.error("invalid $name $value")
+            throw ConfigurationDataException.FailedException(
+                "The service returned $name $value, which is not a positive integer",
+            )
         }
     }
 }

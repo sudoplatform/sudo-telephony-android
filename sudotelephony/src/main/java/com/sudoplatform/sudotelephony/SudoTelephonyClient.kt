@@ -15,28 +15,36 @@ import com.sudoplatform.sudologging.AndroidUtilsLogDriver
 import com.sudoplatform.sudologging.LogLevel
 import com.sudoplatform.sudologging.Logger
 import com.sudoplatform.sudotelephony.api.ApiClient
+import com.sudoplatform.sudotelephony.internal.data.common.transformers.SymmetricSealingAlgorithmTransformer
 import com.sudoplatform.sudotelephony.keys.DefaultServiceKeyManager
 import com.sudoplatform.sudotelephony.logging.LogConstants
 import com.sudoplatform.sudotelephony.subscription.PhoneMessageSubscriber
 import com.sudoplatform.sudotelephony.subscription.PhoneNumberSubscriber
 import com.sudoplatform.sudotelephony.subscription.Subscriber
+import com.sudoplatform.sudotelephony.types.BlockedPhoneNumber
+import com.sudoplatform.sudotelephony.types.BlockedPhoneNumberBatchResult
 import com.sudoplatform.sudotelephony.types.ConfigurationData
 import com.sudoplatform.sudotelephony.types.CreateSingletonKeysIfAbsentResult
 import com.sudoplatform.sudotelephony.types.ListAPIResult
 import com.sudoplatform.sudotelephony.types.ListOutput
+import com.sudoplatform.sudotelephony.types.PartialBlockedPhoneNumber
 import com.sudoplatform.sudotelephony.types.PartialPhoneMessage
 import com.sudoplatform.sudotelephony.types.PhoneMessage
 import com.sudoplatform.sudotelephony.types.PhoneMessageBatchResult
 import com.sudoplatform.sudotelephony.types.PhoneNumber
 import com.sudoplatform.sudotelephony.types.PhoneNumberSearch
 import com.sudoplatform.sudotelephony.types.PhoneNumberState
+import com.sudoplatform.sudotelephony.types.SymmetricSealingAlgorithm
+import com.sudoplatform.sudotelephony.types.inputs.BlockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.DeletePhoneMessagesInput
+import com.sudoplatform.sudotelephony.types.inputs.ListBlockedPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneMessagesForConversationIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneMessagesForPhoneNumberIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneNumbersForSudoIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.ProvisionPhoneNumberInput
 import com.sudoplatform.sudotelephony.types.inputs.SearchAvailablePhoneNumbersInput
+import com.sudoplatform.sudotelephony.types.inputs.UnblockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.UpdatePhoneMessagesInput
 import com.sudoplatform.sudouser.SudoPlatformSignInCallback
 import com.sudoplatform.sudouser.SudoUserClient
@@ -119,7 +127,9 @@ interface SudoTelephonyClient : AutoCloseable {
      * message batches rather than hard-coding them.
      *
      * @return The [ConfigurationData] of the deployment.
-     * @throws ConfigurationDataException if the configuration could not be retrieved.
+     * @throws ConfigurationDataException if the configuration could not be retrieved. Throws
+     *  [ConfigurationDataException.FailedException] if the service returned a block, unblock,
+     *  delete or update limit that is not a positive integer.
      * @sample com.sudoplatform.sudotelephony.samples.Samples.getConfigurationData
      */
     @Throws(ConfigurationDataException::class)
@@ -151,8 +161,8 @@ interface SudoTelephonyClient : AutoCloseable {
      * key with the service, and keeps the private key in the device key store. Losing that
      * private key makes the number's messages unreadable.
      *
-     * The returned number is in [com.sudoplatform.sudotelephony.types.PhoneNumberState.Provisioning];
-     * the order completes asynchronously with the telephony provider.
+     * The returned number is in [PhoneNumberState.Provisioning]; the order completes
+     * asynchronously with the telephony provider.
      *
      * To make the number belong to a Sudo, pass a Sudo ownership proof issued for
      * [OWNERSHIP_PROOF_AUDIENCE]. Check [getConfigurationData] to find out whether the
@@ -173,8 +183,7 @@ interface SudoTelephonyClient : AutoCloseable {
      * handed back to the telephony provider in the background. Releasing a number that is
      * already released returns it unchanged, so the call is safe to repeat.
      *
-     * Only an [com.sudoplatform.sudotelephony.types.PhoneNumberState.Active] or
-     * [com.sudoplatform.sudotelephony.types.PhoneNumberState.Suspended] number can be
+     * Only an [PhoneNumberState.Active] or [PhoneNumberState.Suspended] number can be
      * released; releasing one that is still being provisioned fails with
      * [PhoneNumberException.InvalidPhoneNumberStateException].
      *
@@ -183,7 +192,7 @@ interface SudoTelephonyClient : AutoCloseable {
      * from the device. If that fails, this throws
      * [PhoneNumberException.KeyPairRemovalFailedException], which carries the released number.
      *
-     * @return The [PhoneNumber] in [com.sudoplatform.sudotelephony.types.PhoneNumberState.Released].
+     * @return The [PhoneNumber] in [PhoneNumberState.Released].
      * @throws PhoneNumberException if the number could not be released, or
      *  [PhoneNumberException.KeyPairRemovalFailedException] if it was released but its key pair
      *  could not be removed.
@@ -194,11 +203,10 @@ interface SudoTelephonyClient : AutoCloseable {
 
     /**
      * Retrieve one of the caller's phone numbers, in any state including
-     * [com.sudoplatform.sudotelephony.types.PhoneNumberState.Released] and
-     * [com.sudoplatform.sudotelephony.types.PhoneNumberState.Failed].
+     * [PhoneNumberState.Released] and [PhoneNumberState.Failed].
      *
      * Use this to follow a number through provisioning: it is reported as
-     * [com.sudoplatform.sudotelephony.types.PhoneNumberState.Provisioning] until the order
+     * [PhoneNumberState.Provisioning] until the order
      * completes with the telephony provider.
      *
      * @param id [String] ID of the phone number to retrieve.
@@ -334,12 +342,99 @@ interface SudoTelephonyClient : AutoCloseable {
     suspend fun updatePhoneMessages(input: UpdatePhoneMessagesInput): PhoneMessageBatchResult
 
     /**
+     * Block numbers from reaching the caller's phone numbers.
+     *
+     * A block covers all inbound communication from the number. The service drops a message
+     * from a blocked number without a notification or event. By default a block applies to
+     * every phone number of the caller, including numbers provisioned later; set
+     * [BlockPhoneNumbersInput.phoneNumberId] to limit it to one number. Messages received
+     * before the block are kept, and sending to a blocked number is not affected.
+     *
+     * Blocking a number that is already blocked in the same scope succeeds with the same ID,
+     * so the call is safe to repeat. The existing block keeps its original sealed number. If
+     * that number was sealed with a key this device does not hold, for example after [reset],
+     * blocking it again does not make it readable; unblock it with [unblockPhoneNumbers] and
+     * then block it again. A list longer than [ConfigurationData.blockPhoneNumbersLimit] is
+     * sent as several requests, one after another. If a later request fails, the exception is
+     * thrown and the earlier requests stay applied; repeat the call to finish.
+     *
+     * Each number is sealed with the user's symmetric key so that [listBlockedPhoneNumbers]
+     * can show it. The first block on a device that has no symmetric key creates one, which
+     * changes the device's key material, so back the keys up again with [exportKeys].
+     *
+     * @param input [BlockPhoneNumbersInput] The numbers to block, and the phone number to
+     *  block them for.
+     * @return A [BlockedPhoneNumberBatchResult] with the IDs of the blocks that succeeded, one
+     *  per distinct number in each request, and of those that failed.
+     * @throws BlockedPhoneNumberException.PhoneNumberNotFoundException if
+     *  [BlockPhoneNumbersInput.phoneNumberId] does not name one of the caller's phone numbers.
+     * @throws BlockedPhoneNumberException.InvalidPhoneNumberStateException if the phone
+     *  number named by [BlockPhoneNumbersInput.phoneNumberId] is not
+     *  [PhoneNumberState.Provisioning], [PhoneNumberState.Active] or
+     *  [PhoneNumberState.Suspended].
+     * @throws BlockedPhoneNumberException.InvalidArgumentException if a number is not a valid
+     *  phone number or short code.
+     * @throws BlockedPhoneNumberException if the numbers could not be sealed or blocked.
+     * @sample com.sudoplatform.sudotelephony.samples.Samples.blockPhoneNumbers
+     */
+    @Throws(BlockedPhoneNumberException::class)
+    suspend fun blockPhoneNumbers(input: BlockPhoneNumbersInput): BlockedPhoneNumberBatchResult
+
+    /**
+     * Remove the blocks identified by [UnblockPhoneNumbersInput.ids].
+     *
+     * An ID that has no block is reported in [BlockedPhoneNumberBatchResult.succeededIds], so
+     * the call is safe to repeat. A block of another user is reported in
+     * [BlockedPhoneNumberBatchResult.failedIds]. A list longer than
+     * [ConfigurationData.unblockPhoneNumbersLimit] is sent as several requests, one after
+     * another. If a later request fails, the exception is thrown and the earlier requests stay
+     * applied; repeat the call to finish.
+     *
+     * @param input [UnblockPhoneNumbersInput] The IDs of the blocks to remove.
+     * @return A [BlockedPhoneNumberBatchResult] with the IDs of the blocks that were and were
+     *  not removed.
+     * @throws BlockedPhoneNumberException if the blocks could not be removed.
+     * @sample com.sudoplatform.sudotelephony.samples.Samples.unblockPhoneNumbers
+     */
+    @Throws(BlockedPhoneNumberException::class)
+    suspend fun unblockPhoneNumbers(input: UnblockPhoneNumbersInput): BlockedPhoneNumberBatchResult
+
+    /**
+     * Get a list of the caller's blocked phone numbers, oldest first, with the blocked numbers
+     * made readable.
+     *
+     * Lists every block of the caller, or only the blocks of one phone number when
+     * [ListBlockedPhoneNumbersInput.phoneNumberId] is set.
+     *
+     * A block whose number cannot be unsealed, for example after [reset] or on a device that
+     * has not imported the user's symmetric key, does not fail the page. The result is then a
+     * [ListAPIResult.Partial] that returns the block in `failed` as a
+     * [PartialBlockedPhoneNumber] without its number, alongside a
+     * [BlockedPhoneNumberException.UnsealingFailedException] explaining why. Such a block can
+     * still be removed by its ID with [unblockPhoneNumbers].
+     *
+     * @param input [ListBlockedPhoneNumbersInput] The phone number to list the blocks of, and
+     *  pagination.
+     * @return A [ListAPIResult.Success] when every block was unsealed, or a
+     *  [ListAPIResult.Partial] carrying the blocks that could not be.
+     * @throws BlockedPhoneNumberException.PhoneNumberNotFoundException if
+     *  [ListBlockedPhoneNumbersInput.phoneNumberId] does not name one of the caller's phone
+     *  numbers.
+     * @throws BlockedPhoneNumberException.InvalidArgumentException if
+     *  [ListBlockedPhoneNumbersInput.nextToken] was not issued by a previous call of this list.
+     * @throws BlockedPhoneNumberException if the page could not be retrieved.
+     * @sample com.sudoplatform.sudotelephony.samples.Samples.listBlockedPhoneNumbers
+     */
+    @Throws(BlockedPhoneNumberException::class)
+    suspend fun listBlockedPhoneNumbers(
+        input: ListBlockedPhoneNumbersInput = ListBlockedPhoneNumbersInput(),
+    ): ListAPIResult<BlockedPhoneNumber, PartialBlockedPhoneNumber>
+
+    /**
      * Subscribe to changes to the caller's phone numbers.
      *
      * This is how a caller learns that a number being provisioned became
-     * [com.sudoplatform.sudotelephony.types.PhoneNumberState.Active] or
-     * [com.sudoplatform.sudotelephony.types.PhoneNumberState.Failed], rather than polling
-     * [getPhoneNumber].
+     * [PhoneNumberState.Active] or [PhoneNumberState.Failed], rather than polling [getPhoneNumber].
      *
      * Subscribing again with the same [subscriptionId] replaces the previous subscriber. The
      * subscriber is told when the connection opens and closes; on
@@ -413,6 +508,9 @@ interface SudoTelephonyClient : AutoCloseable {
      * Every key already on this device is removed first, so the store ends up matching the
      * archive rather than merging with it.
      *
+     * The archive includes the user's symmetric key that seals blocked numbers, so
+     * [listBlockedPhoneNumbers] can unseal blocks made on the exporting device.
+     *
      * Only keys exported from the same key namespace ([Builder.setNamespace]) are imported, so a
      * client on another device or platform must use the same namespace. If the archive has no keys
      * for this client's namespace, including archives exported with Sudo Key Manager before
@@ -429,8 +527,9 @@ interface SudoTelephonyClient : AutoCloseable {
     /**
      * Export the cryptographic keys held on this device as an archive.
      *
-     * The archive carries the private keys that unseal phone message content, so it is secret
-     * and must be stored and transferred accordingly. It records this client's key namespace, and
+     * The archive carries the private keys that unseal phone message content and the user's
+     * symmetric key that seals blocked numbers, so it is secret and must be stored and
+     * transferred accordingly. It records this client's key namespace, and
      * imports only into a client with the same namespace.
      *
      * @return The key archive, to be imported with [importKeys].
@@ -467,6 +566,13 @@ interface SudoTelephonyClient : AutoCloseable {
      * Reset any internal state, dropping every subscription, and remove every key from the
      * device. This includes the singleton key pair, so call [createSingletonKeysIfAbsent]
      * again before provisioning.
+     *
+     * This also includes the user's symmetric key that seals blocked numbers. The blocks stay
+     * in force on the service, but [listBlockedPhoneNumbers] returns them as failed items
+     * until the key is imported again with [importKeys]. They can still be removed by ID. A
+     * later [blockPhoneNumbers] creates a new symmetric key. Blocking an already-blocked
+     * number again keeps its old sealed value, so to make such a block readable with the new
+     * key, unblock it first and then block it again.
      */
     fun reset()
 
@@ -481,6 +587,8 @@ interface SudoTelephonyClient : AutoCloseable {
         private var namespace: String = DEFAULT_KEY_NAMESPACE
         private var databaseName: String = AndroidSQLiteStore.DEFAULT_DATABASE_NAME
         private var enforceSingletonKeyPair: Boolean = false
+        private var symmetricSealingAlgorithm: SymmetricSealingAlgorithm =
+            SymmetricSealingAlgorithm.AES_GCM_NO_PADDING
         private var logger: Logger =
             Logger(LogConstants.SUDOLOG_TAG, AndroidUtilsLogDriver(LogLevel.INFO))
 
@@ -572,6 +680,22 @@ interface SudoTelephonyClient : AutoCloseable {
                 this.enforceSingletonKeyPair = enforceSingletonKeyPair
             }
 
+        /**
+         * Provide the symmetric algorithm the user's symmetric key seals values with, such as
+         * the numbers passed to [blockPhoneNumbers] (optional input). Defaults to
+         * [SymmetricSealingAlgorithm.AES_GCM_NO_PADDING].
+         * [SymmetricSealingAlgorithm.AES_CBC_PKCS7_PADDING] is also supported. Each value is
+         * sealed with a new random IV.
+         *
+         * The algorithm is recorded on each sealed value, and values are unsealed with the
+         * algorithm recorded on them. Changing this setting therefore only affects values
+         * sealed afterwards.
+         */
+        fun setSymmetricSealingAlgorithm(algorithm: SymmetricSealingAlgorithm) =
+            also {
+                this.symmetricSealingAlgorithm = algorithm
+            }
+
         /** A configuration item that is needed is missing. */
         class ConfigurationException(
             message: String,
@@ -621,6 +745,8 @@ interface SudoTelephonyClient : AutoCloseable {
                 serviceKeyManager = serviceKeyManager,
                 logger = logger,
                 enforceSingletonKeyPair = enforceSingletonKeyPair,
+                symmetricSealingAlgorithm =
+                    SymmetricSealingAlgorithmTransformer.fromApiToEntity(symmetricSealingAlgorithm),
             )
         }
     }
@@ -863,9 +989,7 @@ interface SudoTelephonyClient : AutoCloseable {
 
         /**
          * The phone number is in a state that does not allow the operation. Only an
-         * [com.sudoplatform.sudotelephony.types.PhoneNumberState.Active] or
-         * [com.sudoplatform.sudotelephony.types.PhoneNumberState.Suspended] number can be
-         * released.
+         * [PhoneNumberState.Active] or [PhoneNumberState.Suspended] number can be released.
          *
          * @property state [PhoneNumberState] The number's current state, when the service
          *  reported it.
@@ -1000,6 +1124,98 @@ interface SudoTelephonyClient : AutoCloseable {
         class UnknownException(
             cause: Throwable,
         ) : PhoneMessageException(cause = cause)
+    }
+
+    /**
+     * Defines the exceptions for the blocked phone number based methods. No Apollo or
+     * transport error types are ever leaked to consumers.
+     *
+     * @property message [String] Accompanying message for the exception.
+     * @property cause [Throwable] The cause for the exception.
+     */
+    sealed class BlockedPhoneNumberException(
+        message: String? = null,
+        cause: Throwable? = null,
+    ) : RuntimeException(message, cause) {
+        /** A generic, non-recoverable failure. */
+        class FailedException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /** The caller is not authenticated or the session has expired. */
+        class AuthenticationException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /**
+         * An argument supplied to the service was invalid, for example a number that is not a
+         * valid phone number or short code, or a `nextToken` that was not issued by a previous
+         * call of the same list.
+         */
+        class InvalidArgumentException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /** The identity context required for the operation was missing. */
+        class IdentityContextMissingException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /** The `phoneNumberId` does not name one of the caller's phone numbers. */
+        class PhoneNumberNotFoundException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /**
+         * The phone number named by `phoneNumberId` is in a state that does not allow
+         * blocking. Only a [PhoneNumberState.Provisioning], [PhoneNumberState.Active] or
+         * [PhoneNumberState.Suspended] number accepts blocks.
+         *
+         * @property state [PhoneNumberState] The number's current state, when the service
+         *  reported it.
+         */
+        class InvalidPhoneNumberStateException(
+            val state: PhoneNumberState? = null,
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /** A request names more numbers or blocks than the service accepts in one request. */
+        class LimitExceededException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /**
+         * The symmetric key that sealed the blocked number is not in this device's key store,
+         * for example after [reset] or on a device that has not imported the user's keys.
+         */
+        class KeyNotFoundException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /** The block was returned but its sealed number could not be unsealed. */
+        class UnsealingFailedException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /** The service reported an error. */
+        class ServiceException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : BlockedPhoneNumberException(message = message, cause = cause)
+
+        /** An unexpected error wrapping the underlying cause. */
+        class UnknownException(
+            cause: Throwable,
+        ) : BlockedPhoneNumberException(cause = cause)
     }
 
     /**

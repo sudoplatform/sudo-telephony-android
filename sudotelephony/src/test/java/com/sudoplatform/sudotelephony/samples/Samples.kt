@@ -24,13 +24,16 @@ import com.sudoplatform.sudotelephony.types.ListAPIResult
 import com.sudoplatform.sudotelephony.types.PhoneMessageEvent
 import com.sudoplatform.sudotelephony.types.PhoneMessageReceivedNotification
 import com.sudoplatform.sudotelephony.types.PhoneNumber
+import com.sudoplatform.sudotelephony.types.inputs.BlockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.DeletePhoneMessagesInput
+import com.sudoplatform.sudotelephony.types.inputs.ListBlockedPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneMessagesForConversationIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneMessagesForPhoneNumberIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneNumbersForSudoIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.ProvisionPhoneNumberInput
 import com.sudoplatform.sudotelephony.types.inputs.SearchAvailablePhoneNumbersInput
+import com.sudoplatform.sudotelephony.types.inputs.UnblockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.UpdatePhoneMessagesInput
 import com.sudoplatform.sudouser.SudoPlatformSignInCallback
 import com.sudoplatform.sudouser.SudoUserClient
@@ -261,6 +264,60 @@ class Samples : BaseTests() {
                 UpdatePhoneMessagesInput(ids = messageIds, seen = true),
             )
         val notUpdated = result.failedIds
+    }
+
+    suspend fun blockPhoneNumbers(
+        telephonyClient: SudoTelephonyClient,
+        phoneNumberId: String,
+    ) {
+        // Block for every phone number of the user, including numbers provisioned later.
+        val result =
+            telephonyClient.blockPhoneNumbers(
+                BlockPhoneNumbersInput(phoneNumbers = listOf("+14155559876")),
+            )
+        // Or block only for one phone number.
+        telephonyClient.blockPhoneNumbers(
+            BlockPhoneNumbersInput(phoneNumbers = listOf("+14155559877"), phoneNumberId = phoneNumberId),
+        )
+        // The first block on a device creates the user's symmetric key, so back the keys up
+        // again.
+        val keyArchive = telephonyClient.exportKeys()
+    }
+
+    suspend fun unblockPhoneNumbers(
+        telephonyClient: SudoTelephonyClient,
+        blockIds: List<String>,
+    ) {
+        // Unblock by the IDs listBlockedPhoneNumbers returns. Repeating it still succeeds.
+        val result = telephonyClient.unblockPhoneNumbers(UnblockPhoneNumbersInput(ids = blockIds))
+        val notUnblocked = result.failedIds
+    }
+
+    suspend fun listBlockedPhoneNumbers(telephonyClient: SudoTelephonyClient) {
+        // Every block of the user, oldest first, a page at a time.
+        var nextToken: String? = null
+        do {
+            when (
+                val result =
+                    telephonyClient.listBlockedPhoneNumbers(
+                        ListBlockedPhoneNumbersInput(nextToken = nextToken),
+                    )
+            ) {
+                is ListAPIResult.Success -> {
+                    result.result.items.forEach { blocked -> println("${blocked.id}: ${blocked.phoneNumber}") }
+                    nextToken = result.result.nextToken
+                }
+                is ListAPIResult.Partial -> {
+                    result.result.items.forEach { blocked -> println("${blocked.id}: ${blocked.phoneNumber}") }
+                    // These could not be unsealed on this device, for example after reset(),
+                    // so they have no number. They can still be unblocked by ID.
+                    result.result.failed.forEach { failed ->
+                        println("${failed.partial.id} unreadable: ${failed.cause.message}")
+                    }
+                    nextToken = result.result.nextToken
+                }
+            }
+        } while (nextToken != null)
     }
 
     suspend fun subscribeToPhoneNumbers(telephonyClient: SudoTelephonyClient) {

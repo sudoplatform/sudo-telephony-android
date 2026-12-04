@@ -6,10 +6,12 @@
 
 package com.sudoplatform.sudotelephony.keys
 
+import com.amazonaws.util.Base64
 import com.sudoplatform.sudokeymanager.KeyManagerException
 import com.sudoplatform.sudokeymanager.KeyManagerInterface
 import com.sudoplatform.sudologging.Logger
 import com.sudoplatform.sudotelephony.BaseTests
+import com.sudoplatform.sudotelephony.internal.domain.entities.common.SymmetricSealingAlgorithmEntity
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumber.PublicKeyFormatEntity
 import io.kotlintest.shouldBe
 import io.kotlintest.shouldNotBe
@@ -30,11 +32,17 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.robolectric.RobolectricTestRunner
 import java.security.KeyPairGenerator
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Test the correct operation of [DefaultServiceKeyManager]: the key ring identifier is
- * namespaced per user, key pairs are generated through the device key store, and key store
- * failures surface as [DeviceKeyManager.DeviceKeyManagerException].
+ * namespaced per user, key pairs and the user's symmetric key are generated through the device
+ * key store, symmetric sealing uses the IV-then-ciphertext format, and key store failures
+ * surface as [DeviceKeyManager.DeviceKeyManagerException].
  */
 @RunWith(RobolectricTestRunner::class)
 class DefaultServiceKeyManagerTest : BaseTests() {
@@ -88,6 +96,39 @@ class DefaultServiceKeyManagerTest : BaseTests() {
         mockKeyManager.stub {
             on { getPassword(eq(DefaultServiceKeyManager.SINGLETON_KEY_ID_NAME)) } doReturn
                 keyId.toByteArray(Charsets.UTF_8)
+        }
+    }
+
+    /**
+     * Makes the key store record and return the symmetric key identifier, and hold every
+     * symmetric key it generates. [initialKeyId] is recorded without its key being held.
+     */
+    private fun givenSymmetricKeyStore(initialKeyId: String? = null) {
+        var recorded: String? = initialKeyId
+        val heldKeys = mutableSetOf<String>()
+        mockKeyManager.stub {
+            on { getPassword(eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME)) } doAnswer {
+                recorded?.toByteArray(Charsets.UTF_8)
+            }
+            on { addPassword(any(), eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME)) } doAnswer {
+                recorded = String(it.getArgument<ByteArray>(0), Charsets.UTF_8)
+                Unit
+            }
+            on { generateSymmetricKey(any<String>()) } doAnswer {
+                heldKeys.add(it.getArgument(0))
+                Unit
+            }
+            on { getSymmetricKeyData(any()) } doAnswer {
+                if (heldKeys.contains(it.getArgument(0))) ByteArray(32) else null
+            }
+        }
+    }
+
+    private fun givenSymmetricKeyId(keyId: String) {
+        mockKeyManager.stub {
+            on { getPassword(eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME)) } doReturn
+                keyId.toByteArray(Charsets.UTF_8)
+            on { getSymmetricKeyData(eq(keyId)) } doReturn ByteArray(32)
         }
     }
 
@@ -344,6 +385,354 @@ class DefaultServiceKeyManagerTest : BaseTests() {
 
         shouldThrow<DeviceKeyManager.DeviceKeyManagerException.KeyOperationFailedException> {
             instanceUnderTest.removeKeyPair("otherKeyId")
+        }
+    }
+
+    @Test
+    fun `getCurrentSymmetricKeyId() should return null and create nothing when none is recorded`() {
+        instanceUnderTest.getCurrentSymmetricKeyId() shouldBe null
+
+        verify(mockKeyManager, never()).generateSymmetricKey(any<String>())
+        verify(mockKeyManager, never()).addPassword(any(), any())
+    }
+
+    @Test
+    fun `getCurrentSymmetricKeyId() should return null and create nothing when the recorded key is missing`() {
+        mockKeyManager.stub {
+            on { getPassword(eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME)) } doReturn
+                "missingKeyId".toByteArray(Charsets.UTF_8)
+        }
+
+        instanceUnderTest.getCurrentSymmetricKeyId() shouldBe null
+
+        verify(mockKeyManager, never()).generateSymmetricKey(any<String>())
+        verify(mockKeyManager, never()).addPassword(any(), any())
+    }
+
+    @Test
+    fun `getCurrentSymmetricKeyId() should return the recorded key held on the device`() {
+        givenSymmetricKeyId("symmetricKeyId")
+
+        instanceUnderTest.getCurrentSymmetricKeyId() shouldBe "symmetricKeyId"
+    }
+
+    @Test
+    fun `getOrCreateSymmetricKey() should create and record the key once and then reuse it`() {
+        givenSymmetricKeyStore()
+
+        val first = loggingInstanceUnderTest.getOrCreateSymmetricKey()
+        val second = loggingInstanceUnderTest.getOrCreateSymmetricKey()
+
+        first.created shouldBe true
+        second.created shouldBe false
+        second.keyId shouldBe first.keyId
+        loggingInstanceUnderTest.getCurrentSymmetricKeyId() shouldBe first.keyId
+        verify(mockKeyManager, times(1)).generateSymmetricKey(eq(first.keyId))
+        verify(mockKeyManager).deletePassword(eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME))
+        verify(mockKeyManager).addPassword(
+            argThat { contentEquals(first.keyId.toByteArray(Charsets.UTF_8)) },
+            eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME),
+        )
+        verify(mockKeyManagerLogger).info(eq("Created symmetric key ${first.keyId}"))
+        verify(mockKeyManagerLogger, never()).outputError(any(), any())
+    }
+
+    @Test
+    fun `getOrCreateSymmetricKey() should create one key for concurrent first calls`() {
+        // A thread-safe key store whose key generation is slow, so that without serialisation
+        // every caller would find no key and create its own.
+        val recorded = AtomicReference<String?>(null)
+        val heldKeys = ConcurrentHashMap.newKeySet<String>()
+        mockKeyManager.stub {
+            on { getPassword(eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME)) } doAnswer {
+                recorded.get()?.toByteArray(Charsets.UTF_8)
+            }
+            on { addPassword(any(), eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME)) } doAnswer {
+                recorded.set(String(it.getArgument<ByteArray>(0), Charsets.UTF_8))
+                Unit
+            }
+            on { generateSymmetricKey(any<String>()) } doAnswer {
+                Thread.sleep(50)
+                heldKeys.add(it.getArgument(0))
+                Unit
+            }
+            on { getSymmetricKeyData(any()) } doAnswer {
+                if (heldKeys.contains(it.getArgument(0))) ByteArray(32) else null
+            }
+        }
+        val callers = 8
+        val start = CyclicBarrier(callers)
+        val executor = Executors.newFixedThreadPool(callers)
+
+        val results =
+            try {
+                List(callers) {
+                    executor.submit<SymmetricKeyResult> {
+                        start.await()
+                        instanceUnderTest.getOrCreateSymmetricKey()
+                    }
+                }.map { it.get(10, TimeUnit.SECONDS) }
+            } finally {
+                executor.shutdownNow()
+            }
+
+        val keyId = results.first().keyId
+        results.map { it.keyId }.distinct() shouldBe listOf(keyId)
+        results.count { it.created } shouldBe 1
+        verify(mockKeyManager, times(1)).generateSymmetricKey(any<String>())
+        instanceUnderTest.getCurrentSymmetricKeyId() shouldBe keyId
+    }
+
+    @Test
+    fun `getOrCreateSymmetricKey() should return the recorded key without creating one`() {
+        givenSymmetricKeyId("symmetricKeyId")
+
+        val result = instanceUnderTest.getOrCreateSymmetricKey()
+
+        result shouldBe SymmetricKeyResult(keyId = "symmetricKeyId", created = false)
+        verify(mockKeyManager, never()).generateSymmetricKey(any<String>())
+        verify(mockKeyManager, never()).addPassword(any(), any())
+    }
+
+    @Test
+    fun `getOrCreateSymmetricKey() should replace a recorded key missing from the device and report it`() {
+        givenSymmetricKeyStore(initialKeyId = "missingKeyId")
+
+        val replacement = loggingInstanceUnderTest.getOrCreateSymmetricKey()
+
+        replacement.created shouldBe true
+        replacement.keyId shouldNotBe "missingKeyId"
+        loggingInstanceUnderTest.getCurrentSymmetricKeyId() shouldBe replacement.keyId
+        verify(mockKeyManager, times(1)).generateSymmetricKey(eq(replacement.keyId))
+        verify(mockKeyManagerLogger).error(
+            argThat<String> { contains("missingKeyId") && contains(replacement.keyId) },
+        )
+        verify(mockKeyManagerLogger).outputError(
+            any(),
+            eq(mapOf("missingKeyId" to "missingKeyId", "replacementKeyId" to replacement.keyId)),
+        )
+    }
+
+    @Test
+    fun `getOrCreateSymmetricKey() should delete the new key when its identifier cannot be recorded`() {
+        mockKeyManager.stub {
+            on { addPassword(any(), eq(DefaultServiceKeyManager.SYMMETRIC_KEY_ID_NAME)) } doAnswer {
+                throw KeyManagerException("store full")
+            }
+        }
+
+        shouldThrow<DeviceKeyManager.DeviceKeyManagerException.KeyOperationFailedException> {
+            instanceUnderTest.getOrCreateSymmetricKey()
+        }
+
+        val keyId = argumentCaptor<String>()
+        verify(mockKeyManager).generateSymmetricKey(keyId.capture())
+        verify(mockKeyManager).deleteSymmetricKey(eq(keyId.firstValue))
+    }
+
+    @Test
+    fun `getOrCreateSymmetricKey() should throw KeyGenerationException and record nothing when generation fails`() {
+        mockKeyManager.stub {
+            on { generateSymmetricKey(any<String>()) } doAnswer { throw KeyManagerException("no entropy") }
+        }
+
+        shouldThrow<DeviceKeyManager.DeviceKeyManagerException.KeyGenerationException> {
+            instanceUnderTest.getOrCreateSymmetricKey()
+        }
+
+        verify(mockKeyManager, never()).addPassword(any(), any())
+    }
+
+    @Test
+    fun `symmetricKeyExists() should reflect the key store`() {
+        givenSymmetricKeyId("symmetricKeyId")
+
+        instanceUnderTest.symmetricKeyExists("symmetricKeyId") shouldBe true
+        instanceUnderTest.symmetricKeyExists("otherKeyId") shouldBe false
+    }
+
+    @Test
+    fun `sealStringWithSymmetricKeyId() should prefix the ciphertext with a 12-byte random IV for AES-GCM`() {
+        val iv = ByteArray(12) { (it + 1).toByte() }
+        val ciphertext = ByteArray(28) { (it + 100).toByte() }
+        mockKeyManager.stub {
+            on { createRandomData(12) } doReturn iv
+            on {
+                encryptWithSymmetricKey(
+                    eq("symmetricKeyId"),
+                    any<ByteArray>(),
+                    any<ByteArray>(),
+                    eq(KeyManagerInterface.SymmetricEncryptionAlgorithm.AES_GCM_256),
+                )
+            } doReturn ciphertext
+        }
+
+        val sealed =
+            instanceUnderTest.sealStringWithSymmetricKeyId(
+                "symmetricKeyId",
+                "+14155550123",
+                SymmetricSealingAlgorithmEntity.AES_GCM_NO_PADDING,
+            )
+
+        Base64.decode(sealed).toList() shouldBe (iv + ciphertext).toList()
+        verify(mockKeyManager).encryptWithSymmetricKey(
+            eq("symmetricKeyId"),
+            argThat<ByteArray> { contentEquals("+14155550123".toByteArray(Charsets.UTF_8)) },
+            argThat<ByteArray> { contentEquals(iv) },
+            eq(KeyManagerInterface.SymmetricEncryptionAlgorithm.AES_GCM_256),
+        )
+    }
+
+    @Test
+    fun `sealStringWithSymmetricKeyId() should prefix the ciphertext with a 16-byte random IV for AES-CBC`() {
+        val iv = ByteArray(16) { (it + 1).toByte() }
+        val ciphertext = ByteArray(16) { (it + 100).toByte() }
+        mockKeyManager.stub {
+            on { createRandomData(16) } doReturn iv
+            on {
+                encryptWithSymmetricKey(
+                    eq("symmetricKeyId"),
+                    any<ByteArray>(),
+                    any<ByteArray>(),
+                    eq(KeyManagerInterface.SymmetricEncryptionAlgorithm.AES_CBC_PKCS7_256),
+                )
+            } doReturn ciphertext
+        }
+
+        val sealed =
+            instanceUnderTest.sealStringWithSymmetricKeyId(
+                "symmetricKeyId",
+                "+14155550123",
+                SymmetricSealingAlgorithmEntity.AES_CBC_PKCS7_PADDING,
+            )
+
+        Base64.decode(sealed).toList() shouldBe (iv + ciphertext).toList()
+        verify(mockKeyManager).encryptWithSymmetricKey(
+            eq("symmetricKeyId"),
+            argThat<ByteArray> { contentEquals("+14155550123".toByteArray(Charsets.UTF_8)) },
+            argThat<ByteArray> { contentEquals(iv) },
+            eq(KeyManagerInterface.SymmetricEncryptionAlgorithm.AES_CBC_PKCS7_256),
+        )
+    }
+
+    @Test
+    fun `sealStringWithSymmetricKeyId() should throw KeyOperationFailedException when the key store fails`() {
+        mockKeyManager.stub {
+            on { createRandomData(any()) } doReturn ByteArray(12)
+            on {
+                encryptWithSymmetricKey(any<String>(), any<ByteArray>(), any<ByteArray>(), any())
+            } doAnswer { throw KeyManagerException("no such key") }
+        }
+
+        shouldThrow<DeviceKeyManager.DeviceKeyManagerException.KeyOperationFailedException> {
+            instanceUnderTest.sealStringWithSymmetricKeyId(
+                "symmetricKeyId",
+                "+14155550123",
+                SymmetricSealingAlgorithmEntity.AES_GCM_NO_PADDING,
+            )
+        }
+    }
+
+    @Test
+    fun `unsealStringWithSymmetricKeyId() should split the IV from the ciphertext for AES-GCM`() {
+        val iv = ByteArray(12) { (it + 1).toByte() }
+        val ciphertext = ByteArray(28) { (it + 100).toByte() }
+        mockKeyManager.stub {
+            on {
+                decryptWithSymmetricKey(any<String>(), any<ByteArray>(), any<ByteArray>(), any())
+            } doReturn "+14155550123".toByteArray(Charsets.UTF_8)
+        }
+
+        val unsealed =
+            instanceUnderTest.unsealStringWithSymmetricKeyId(
+                "symmetricKeyId",
+                Base64.encodeAsString(*(iv + ciphertext)),
+                SymmetricSealingAlgorithmEntity.AES_GCM_NO_PADDING,
+            )
+
+        unsealed shouldBe "+14155550123"
+        verify(mockKeyManager).decryptWithSymmetricKey(
+            eq("symmetricKeyId"),
+            argThat<ByteArray> { contentEquals(ciphertext) },
+            argThat<ByteArray> { contentEquals(iv) },
+            eq(KeyManagerInterface.SymmetricEncryptionAlgorithm.AES_GCM_256),
+        )
+    }
+
+    @Test
+    fun `unsealStringWithSymmetricKeyId() should split the IV from the ciphertext for AES-CBC`() {
+        val iv = ByteArray(16) { (it + 1).toByte() }
+        val ciphertext = ByteArray(16) { (it + 100).toByte() }
+        mockKeyManager.stub {
+            on {
+                decryptWithSymmetricKey(any<String>(), any<ByteArray>(), any<ByteArray>(), any())
+            } doReturn "+14155550123".toByteArray(Charsets.UTF_8)
+        }
+
+        val unsealed =
+            instanceUnderTest.unsealStringWithSymmetricKeyId(
+                "symmetricKeyId",
+                Base64.encodeAsString(*(iv + ciphertext)),
+                SymmetricSealingAlgorithmEntity.AES_CBC_PKCS7_PADDING,
+            )
+
+        unsealed shouldBe "+14155550123"
+        verify(mockKeyManager).decryptWithSymmetricKey(
+            eq("symmetricKeyId"),
+            argThat<ByteArray> { contentEquals(ciphertext) },
+            argThat<ByteArray> { contentEquals(iv) },
+            eq(KeyManagerInterface.SymmetricEncryptionAlgorithm.AES_CBC_PKCS7_256),
+        )
+    }
+
+    @Test
+    fun `unsealStringWithSymmetricKeyId() should throw DecryptionException for a value too short to hold an IV and a ciphertext`() {
+        val tooShort = Base64.encodeAsString(*ByteArray(12 + 15))
+
+        val error =
+            shouldThrow<DeviceKeyManager.DeviceKeyManagerException.DecryptionException> {
+                instanceUnderTest.unsealStringWithSymmetricKeyId(
+                    "symmetricKeyId",
+                    tooShort,
+                    SymmetricSealingAlgorithmEntity.AES_GCM_NO_PADDING,
+                )
+            }
+
+        error.message shouldBe "Sealed value is 27 bytes, which cannot hold an IV and a ciphertext"
+        verify(mockKeyManager, never()).decryptWithSymmetricKey(any<String>(), any<ByteArray>(), any<ByteArray>(), any())
+    }
+
+    @Test
+    fun `unsealStringWithSymmetricKeyId() should throw DecryptionException when the unsealed value is not UTF-8`() {
+        mockKeyManager.stub {
+            on {
+                decryptWithSymmetricKey(any<String>(), any<ByteArray>(), any<ByteArray>(), any())
+            } doReturn byteArrayOf(0xC3.toByte(), 0x28)
+        }
+
+        shouldThrow<DeviceKeyManager.DeviceKeyManagerException.DecryptionException> {
+            instanceUnderTest.unsealStringWithSymmetricKeyId(
+                "symmetricKeyId",
+                Base64.encodeAsString(*ByteArray(32)),
+                SymmetricSealingAlgorithmEntity.AES_CBC_PKCS7_PADDING,
+            )
+        }
+    }
+
+    @Test
+    fun `unsealStringWithSymmetricKeyId() should throw DecryptionException when the key store cannot decrypt`() {
+        mockKeyManager.stub {
+            on {
+                decryptWithSymmetricKey(any<String>(), any<ByteArray>(), any<ByteArray>(), any())
+            } doAnswer { throw KeyManagerException("bad tag") }
+        }
+
+        shouldThrow<DeviceKeyManager.DeviceKeyManagerException.DecryptionException> {
+            instanceUnderTest.unsealStringWithSymmetricKeyId(
+                "symmetricKeyId",
+                Base64.encodeAsString(*ByteArray(28)),
+                SymmetricSealingAlgorithmEntity.AES_GCM_NO_PADDING,
+            )
         }
     }
 }

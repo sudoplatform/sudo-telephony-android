@@ -7,12 +7,17 @@
 package com.sudoplatform.sudotelephony.internal.domain.useCases
 
 import com.sudoplatform.sudologging.Logger
+import com.sudoplatform.sudotelephony.internal.domain.entities.blockedPhoneNumber.BlockedPhoneNumberSealer
+import com.sudoplatform.sudotelephony.internal.domain.entities.blockedPhoneNumber.BlockedPhoneNumberService
 import com.sudoplatform.sudotelephony.internal.domain.entities.configuration.ConfigurationDataService
 import com.sudoplatform.sudotelephony.internal.domain.entities.country.CountryService
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneMessage.PhoneMessageService
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneMessage.PhoneMessageUnsealer
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumber.PhoneNumberService
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumberSearch.PhoneNumberSearchService
+import com.sudoplatform.sudotelephony.internal.domain.useCases.blockedPhoneNumber.BlockPhoneNumbersUseCase
+import com.sudoplatform.sudotelephony.internal.domain.useCases.blockedPhoneNumber.ListBlockedPhoneNumbersUseCase
+import com.sudoplatform.sudotelephony.internal.domain.useCases.blockedPhoneNumber.UnblockPhoneNumbersUseCase
 import com.sudoplatform.sudotelephony.internal.domain.useCases.configuration.GetConfigurationDataUseCase
 import com.sudoplatform.sudotelephony.internal.domain.useCases.country.GetSupportedCountriesUseCase
 import com.sudoplatform.sudotelephony.internal.domain.useCases.keys.CreateSingletonKeysIfAbsentUseCase
@@ -70,6 +75,15 @@ internal interface UseCaseFactory {
 
     /** Create a [CreateSingletonKeysIfAbsentUseCase]. */
     fun createCreateSingletonKeysIfAbsentUseCase(): CreateSingletonKeysIfAbsentUseCase
+
+    /** Create a [BlockPhoneNumbersUseCase]. */
+    fun createBlockPhoneNumbersUseCase(): BlockPhoneNumbersUseCase
+
+    /** Create an [UnblockPhoneNumbersUseCase]. */
+    fun createUnblockPhoneNumbersUseCase(): UnblockPhoneNumbersUseCase
+
+    /** Create a [ListBlockedPhoneNumbersUseCase]. */
+    fun createListBlockedPhoneNumbersUseCase(): ListBlockedPhoneNumbersUseCase
 }
 
 /**
@@ -87,6 +101,10 @@ internal interface UseCaseFactory {
  * @property phoneMessageUnsealer [PhoneMessageUnsealer] Makes sealed messages readable.
  * @property serviceKeyManager [ServiceKeyManager] Generates and stores the key pairs that
  *  seal phone number messages.
+ * @property blockedPhoneNumberService [BlockedPhoneNumberService] The blocked phone number
+ *  domain service port.
+ * @property blockedPhoneNumberSealer [BlockedPhoneNumberSealer] Seals and unseals blocked
+ *  numbers with the user's symmetric key.
  * @property logger [Logger] The SDK logger.
  * @property enforceSingletonKeyPair [Boolean] Whether every phone number shares one key pair.
  */
@@ -98,6 +116,8 @@ internal class DefaultUseCaseFactory(
     private val phoneMessageService: PhoneMessageService,
     private val phoneMessageUnsealer: PhoneMessageUnsealer,
     private val serviceKeyManager: ServiceKeyManager,
+    private val blockedPhoneNumberService: BlockedPhoneNumberService,
+    private val blockedPhoneNumberSealer: BlockedPhoneNumberSealer,
     private val logger: Logger,
     private val enforceSingletonKeyPair: Boolean = false,
 ) : UseCaseFactory {
@@ -131,4 +151,13 @@ internal class DefaultUseCaseFactory(
 
     override fun createCreateSingletonKeysIfAbsentUseCase(): CreateSingletonKeysIfAbsentUseCase =
         CreateSingletonKeysIfAbsentUseCase(serviceKeyManager, enforceSingletonKeyPair, logger)
+
+    override fun createBlockPhoneNumbersUseCase(): BlockPhoneNumbersUseCase =
+        BlockPhoneNumbersUseCase(blockedPhoneNumberService, blockedPhoneNumberSealer, configurationDataService, logger)
+
+    override fun createUnblockPhoneNumbersUseCase(): UnblockPhoneNumbersUseCase =
+        UnblockPhoneNumbersUseCase(blockedPhoneNumberService, configurationDataService, logger)
+
+    override fun createListBlockedPhoneNumbersUseCase(): ListBlockedPhoneNumbersUseCase =
+        ListBlockedPhoneNumbersUseCase(blockedPhoneNumberService, blockedPhoneNumberSealer, logger)
 }

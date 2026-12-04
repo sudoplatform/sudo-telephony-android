@@ -11,6 +11,10 @@ import com.sudoplatform.sudologging.AndroidUtilsLogDriver
 import com.sudoplatform.sudologging.LogLevel
 import com.sudoplatform.sudologging.Logger
 import com.sudoplatform.sudotelephony.api.ApiClient
+import com.sudoplatform.sudotelephony.internal.data.blockedPhoneNumber.DefaultBlockedPhoneNumberSealer
+import com.sudoplatform.sudotelephony.internal.data.blockedPhoneNumber.GraphQLBlockedPhoneNumberService
+import com.sudoplatform.sudotelephony.internal.data.blockedPhoneNumber.transformers.BlockedPhoneNumberBatchResultTransformer
+import com.sudoplatform.sudotelephony.internal.data.blockedPhoneNumber.transformers.BlockedPhoneNumberTransformer
 import com.sudoplatform.sudotelephony.internal.data.common.StringConstants
 import com.sudoplatform.sudotelephony.internal.data.common.mechanisms.Unsealer
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.ErrorTransformer
@@ -26,6 +30,9 @@ import com.sudoplatform.sudotelephony.internal.data.phoneNumber.GraphQLPhoneNumb
 import com.sudoplatform.sudotelephony.internal.data.phoneNumber.transformers.PhoneNumberTransformer
 import com.sudoplatform.sudotelephony.internal.data.phoneNumberSearch.GraphQLPhoneNumberSearchService
 import com.sudoplatform.sudotelephony.internal.data.phoneNumberSearch.transformers.PhoneNumberSearchTransformer
+import com.sudoplatform.sudotelephony.internal.domain.entities.blockedPhoneNumber.BlockedPhoneNumberSealer
+import com.sudoplatform.sudotelephony.internal.domain.entities.blockedPhoneNumber.BlockedPhoneNumberService
+import com.sudoplatform.sudotelephony.internal.domain.entities.common.SymmetricSealingAlgorithmEntity
 import com.sudoplatform.sudotelephony.internal.domain.entities.configuration.ConfigurationDataService
 import com.sudoplatform.sudotelephony.internal.domain.entities.country.CountryService
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneMessage.PhoneMessageService
@@ -34,6 +41,8 @@ import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumber.Phone
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumberSearch.PhoneNumberSearchService
 import com.sudoplatform.sudotelephony.internal.domain.useCases.DefaultUseCaseFactory
 import com.sudoplatform.sudotelephony.internal.domain.useCases.UseCaseFactory
+import com.sudoplatform.sudotelephony.internal.domain.useCases.blockedPhoneNumber.BlockPhoneNumbersUseCaseInput
+import com.sudoplatform.sudotelephony.internal.domain.useCases.blockedPhoneNumber.ListBlockedPhoneNumbersUseCaseInput
 import com.sudoplatform.sudotelephony.internal.domain.useCases.phoneMessage.UpdatePhoneMessagesUseCaseInput
 import com.sudoplatform.sudotelephony.internal.domain.useCases.phoneNumber.DeprovisionedKeyPairRemovalException
 import com.sudoplatform.sudotelephony.internal.domain.useCases.phoneNumber.ListPhoneNumbersForSudoIdUseCaseInput
@@ -45,23 +54,29 @@ import com.sudoplatform.sudotelephony.logging.LogConstants
 import com.sudoplatform.sudotelephony.subscription.PhoneMessageSubscriber
 import com.sudoplatform.sudotelephony.subscription.PhoneNumberSubscriber
 import com.sudoplatform.sudotelephony.subscription.SubscriptionService
+import com.sudoplatform.sudotelephony.types.BlockedPhoneNumber
+import com.sudoplatform.sudotelephony.types.BlockedPhoneNumberBatchResult
 import com.sudoplatform.sudotelephony.types.ConfigurationData
 import com.sudoplatform.sudotelephony.types.CreateSingletonKeysIfAbsentResult
 import com.sudoplatform.sudotelephony.types.KeyResult
 import com.sudoplatform.sudotelephony.types.ListAPIResult
 import com.sudoplatform.sudotelephony.types.ListOutput
+import com.sudoplatform.sudotelephony.types.PartialBlockedPhoneNumber
 import com.sudoplatform.sudotelephony.types.PartialPhoneMessage
 import com.sudoplatform.sudotelephony.types.PhoneMessage
 import com.sudoplatform.sudotelephony.types.PhoneMessageBatchResult
 import com.sudoplatform.sudotelephony.types.PhoneNumber
 import com.sudoplatform.sudotelephony.types.PhoneNumberSearch
+import com.sudoplatform.sudotelephony.types.inputs.BlockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.DeletePhoneMessagesInput
+import com.sudoplatform.sudotelephony.types.inputs.ListBlockedPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneMessagesForConversationIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneMessagesForPhoneNumberIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneNumbersForSudoIdInput
 import com.sudoplatform.sudotelephony.types.inputs.ListPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.ProvisionPhoneNumberInput
 import com.sudoplatform.sudotelephony.types.inputs.SearchAvailablePhoneNumbersInput
+import com.sudoplatform.sudotelephony.types.inputs.UnblockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.types.inputs.UpdatePhoneMessagesInput
 import com.sudoplatform.sudouser.SignInGuard
 import com.sudoplatform.sudouser.SudoPlatformSignInCallback
@@ -94,6 +109,12 @@ import com.sudoplatform.sudotelephony.internal.domain.entities.phoneMessage.List
  *  service.
  * @property phoneMessageService [PhoneMessageService] The phone message domain service.
  * @property phoneMessageUnsealer [PhoneMessageUnsealer] Makes sealed messages readable.
+ * @property symmetricSealingAlgorithm [SymmetricSealingAlgorithmEntity] The algorithm the
+ *  user's symmetric key seals blocked numbers with.
+ * @property blockedPhoneNumberService [BlockedPhoneNumberService] The blocked phone number
+ *  domain service.
+ * @property blockedPhoneNumberSealer [BlockedPhoneNumberSealer] Seals and unseals blocked
+ *  numbers with the user's symmetric key.
  * @property subscriptionService [SubscriptionService] Owns the subscription lifecycle.
  * @property useCaseFactory [UseCaseFactory] Builds the use cases the client delegates to.
  */
@@ -122,6 +143,12 @@ internal class DefaultSudoTelephonyClient(
             unsealer = Unsealer(serviceKeyManager),
             logger = logger,
         ),
+    private val symmetricSealingAlgorithm: SymmetricSealingAlgorithmEntity =
+        SymmetricSealingAlgorithmEntity.AES_GCM_NO_PADDING,
+    private val blockedPhoneNumberService: BlockedPhoneNumberService =
+        GraphQLBlockedPhoneNumberService(apiClient, logger),
+    private val blockedPhoneNumberSealer: BlockedPhoneNumberSealer =
+        DefaultBlockedPhoneNumberSealer(serviceKeyManager, symmetricSealingAlgorithm, logger),
     private val subscriptionService: SubscriptionService =
         SubscriptionService(apiClient, sudoUserClient, logger),
     private val useCaseFactory: UseCaseFactory =
@@ -133,6 +160,8 @@ internal class DefaultSudoTelephonyClient(
             phoneMessageService = phoneMessageService,
             phoneMessageUnsealer = phoneMessageUnsealer,
             serviceKeyManager = serviceKeyManager,
+            blockedPhoneNumberService = blockedPhoneNumberService,
+            blockedPhoneNumberSealer = blockedPhoneNumberSealer,
             logger = logger,
             enforceSingletonKeyPair = enforceSingletonKeyPair,
         ),
@@ -145,7 +174,7 @@ internal class DefaultSudoTelephonyClient(
      * and allow us to retry. The value of `version` doesn't need to be kept up-to-date with the
      * version of the code.
      */
-    private val version: String = "1.0.0"
+    private val version: String = "10.0.0"
 
     /** Signs the user in through the caller's callback before an operation, when one is set. */
     private val signInGuard = SignInGuard(sudoUserClient)
@@ -316,6 +345,44 @@ internal class DefaultSudoTelephonyClient(
                 UpdatePhoneMessagesUseCaseInput(ids = input.ids, seen = input.seen),
             )
         return PhoneMessageBatchResultTransformer.fromEntityToApi(result)
+    }
+
+    override suspend fun blockPhoneNumbers(input: BlockPhoneNumbersInput): BlockedPhoneNumberBatchResult {
+        logger.debug("blockPhoneNumbers")
+        signInGuard.ensureSignedIn()
+        val useCase = useCaseFactory.createBlockPhoneNumbersUseCase()
+        val result =
+            useCase.execute(
+                BlockPhoneNumbersUseCaseInput(
+                    phoneNumbers = input.phoneNumbers,
+                    phoneNumberId = input.phoneNumberId,
+                ),
+            )
+        return BlockedPhoneNumberBatchResultTransformer.fromEntityToApi(result)
+    }
+
+    override suspend fun unblockPhoneNumbers(input: UnblockPhoneNumbersInput): BlockedPhoneNumberBatchResult {
+        logger.debug("unblockPhoneNumbers")
+        signInGuard.ensureSignedIn()
+        val useCase = useCaseFactory.createUnblockPhoneNumbersUseCase()
+        return BlockedPhoneNumberBatchResultTransformer.fromEntityToApi(useCase.execute(input.ids))
+    }
+
+    override suspend fun listBlockedPhoneNumbers(
+        input: ListBlockedPhoneNumbersInput,
+    ): ListAPIResult<BlockedPhoneNumber, PartialBlockedPhoneNumber> {
+        logger.debug("listBlockedPhoneNumbers")
+        signInGuard.ensureSignedIn()
+        val useCase = useCaseFactory.createListBlockedPhoneNumbersUseCase()
+        val result =
+            useCase.execute(
+                ListBlockedPhoneNumbersUseCaseInput(
+                    phoneNumberId = input.phoneNumberId,
+                    limit = input.limit,
+                    nextToken = input.nextToken,
+                ),
+            )
+        return BlockedPhoneNumberTransformer.fromListEntityToApi(result)
     }
 
     override suspend fun subscribeToPhoneNumbers(

@@ -23,3 +23,15 @@ mutation UpdatePhoneMessages($input: UpdatePhoneMessagesInput!) {
     failedIds
   }
 }
+mutation BlockPhoneNumbers($input: BlockPhoneNumbersInput!) {
+  blockPhoneNumbers(input: $input) {
+    succeededIds
+    failedIds
+  }
+}
+mutation UnblockPhoneNumbers($input: UnblockPhoneNumbersInput!) {
+  unblockPhoneNumbers(input: $input) {
+    succeededIds
+    failedIds
+  }
+}

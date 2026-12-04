@@ -197,6 +197,350 @@
         "possibleTypes": null
       },
       {
+        "kind": "INPUT_OBJECT",
+        "name": "BlockPhoneNumberInput",
+        "description": "A number to block.",
+        "isOneOf": false,
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "phoneNumber",
+            "description": "The number to block: E.164, for example +14155550123, or a short code.\nSpaces, dashes, dots and parentheses are ignored. The service does not keep\nit in a form it can read.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "sealedValue",
+            "description": "The same number sealed with one of the client's keys, returned by\nlistBlockedPhoneNumbers so that the client can show its blocklist.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "INPUT_OBJECT",
+                "name": "SealedAttributeInput",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "BlockPhoneNumbersInput",
+        "description": "Input for blockPhoneNumbers.",
+        "isOneOf": false,
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "phoneNumberId",
+            "description": "One of the caller's PROVISIONING, ACTIVE or SUSPENDED phone numbers, to block\nthe numbers for it only. Omit to block them for every phone number of the\ncaller, including numbers provisioned later.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "phoneNumbers",
+            "description": "The numbers to block.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "INPUT_OBJECT",
+                    "name": "BlockPhoneNumberInput",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "BlockedPhoneNumber",
+        "description": "A number the caller has blocked. A block covers all inbound communication from\nthe number to the phone numbers the block covers. Today that is SMS: messages\nare dropped, so they are not stored and raise no notification or event.\nChannels added later, such as calls and voicemail, will respect the same\nblocks. Communication received before the block is kept. Blocking does not\naffect sending.",
+        "isOneOf": null,
+        "fields": [
+          {
+            "name": "createdAtEpochMs",
+            "description": "Time in milliseconds since 1970-01-01T00:00:00Z when the object was created.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "Float",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "id",
+            "description": "ID of the block. The same number blocked in the same scope always has the\nsame ID.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "ID",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "owner",
+            "description": "ID of the user who blocked the number.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "ID",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "owners",
+            "description": "Owners of the phone number a block of one phone number applies to. Empty for\na block of every phone number of the user.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "OBJECT",
+                    "name": "Owner",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "phoneNumberId",
+            "description": "The phone number the block applies to. Null when it applies to every phone\nnumber of the user.",
+            "args": [],
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "sealedValue",
+            "description": "The blocked number, as sealed by the client when it blocked it.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "OBJECT",
+                "name": "SealedAttribute",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "updatedAtEpochMs",
+            "description": "Time in milliseconds since 1970-01-01T00:00:00Z when the object was last updated.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "Float",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "version",
+            "description": "Version of this object, incremented on each update.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "Int",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "BlockedPhoneNumberBatchResult",
+        "description": "The outcome of blockPhoneNumbers or unblockPhoneNumbers.",
+        "isOneOf": null,
+        "fields": [
+          {
+            "name": "failedIds",
+            "description": "IDs of the blocks the operation did not apply to. The operation's\ndescription says when.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "SCALAR",
+                    "name": "ID",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "succeededIds",
+            "description": "IDs of the blocks the operation applied to. For blockPhoneNumbers, the ID of\neach number's block, in request order.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "SCALAR",
+                    "name": "ID",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "BlockedPhoneNumberConnection",
+        "description": "A page of blocked numbers.",
+        "isOneOf": null,
+        "fields": [
+          {
+            "name": "items",
+            "description": "The blocked numbers on this page.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "OBJECT",
+                    "name": "BlockedPhoneNumber",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "nextToken",
+            "description": "Pass to the next request to get the next page. Null on the last page.",
+            "args": [],
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
         "kind": "SCALAR",
         "name": "Boolean",
         "description": "The `Boolean` scalar type represents `true` or `false`.",
@@ -298,6 +642,54 @@
             "deprecationReason": null
           }
         ],
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "ListBlockedPhoneNumbersInput",
+        "description": "Input for listBlockedPhoneNumbers.",
+        "isOneOf": false,
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "limit",
+            "description": "Maximum number of items per page.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Int",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "nextToken",
+            "description": "The nextToken returned by the previous page. Omit for the first page.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "phoneNumberId",
+            "description": "List only the blocks of this phone number. Omit to list every block of the\ncaller, of every scope.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "ID",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
         "possibleTypes": null
       },
       {
@@ -523,6 +915,39 @@
         "isOneOf": null,
         "fields": [
           {
+            "name": "blockPhoneNumbers",
+            "description": "Block numbers for the caller, so that all inbound communication from them is\ndropped (SMS today; later channels respect the same blocks).\nBlocking a number that is already blocked in the same scope succeeds and\nkeeps its block.\nErrors: InvalidArgumentError when a number is not E.164 or a short code, or\na sealedValue has an unknown plainTextType; LimitExceededError when the\nrequest names more than blockPhoneNumbersLimit numbers; PhoneNumberNotFound\nwhen phoneNumberId names no number of the caller; InvalidPhoneNumberState\nwhen that number is RELEASED or FAILED.",
+            "args": [
+              {
+                "name": "input",
+                "description": null,
+                "type": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "INPUT_OBJECT",
+                    "name": "BlockPhoneNumbersInput",
+                    "ofType": null
+                  }
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "OBJECT",
+                "name": "BlockedPhoneNumberBatchResult",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "deletePhoneMessages",
             "description": "Delete up to 100 of the caller's phone messages.",
             "args": [
@@ -675,6 +1100,39 @@
               "kind": "OBJECT",
               "name": "PhoneNumber",
               "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "unblockPhoneNumbers",
+            "description": "Remove blocks of the caller. An ID with no block is reported in succeededIds,\nso repeating an unblock succeeds. A block of another user is reported in\nfailedIds and never removed.\nErrors: LimitExceededError when the request names more than\nunblockPhoneNumbersLimit ids.",
+            "args": [
+              {
+                "name": "input",
+                "description": null,
+                "type": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "INPUT_OBJECT",
+                    "name": "UnblockPhoneNumbersInput",
+                    "ofType": null
+                  }
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "OBJECT",
+                "name": "BlockedPhoneNumberBatchResult",
+                "ofType": null
+              }
             },
             "isDeprecated": false,
             "deprecationReason": null
@@ -2507,6 +2965,35 @@
             "deprecationReason": null
           },
           {
+            "name": "listBlockedPhoneNumbers",
+            "description": "List the caller's blocked numbers, oldest first. With a phoneNumberId, only\nthe blocks of that phone number are listed. A nextToken that the service\ncannot decode, or that was issued by another list, is rejected with\nInvalidArgumentError.\nErrors: PhoneNumberNotFound when phoneNumberId names no number of the caller.",
+            "args": [
+              {
+                "name": "input",
+                "description": null,
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "ListBlockedPhoneNumbersInput",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "OBJECT",
+                "name": "BlockedPhoneNumberConnection",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "listPhoneMessagesForConversationId",
             "description": "List the caller's messages of one conversation, newest first by default. A\nnextToken that the service cannot decode, or that was issued by another list\nor for another conversation, is rejected with InvalidArgumentError.",
             "args": [
@@ -2670,6 +3157,158 @@
         ],
         "inputFields": null,
         "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "SealedAttribute",
+        "description": "A value sealed by the client.",
+        "isOneOf": null,
+        "fields": [
+          {
+            "name": "algorithm",
+            "description": "Algorithm specifier. Specifies the cryptographic algorithms and payload\nformat used to create the sealed data.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "base64EncodedSealedData",
+            "description": "Base64 encoded sealed data. The algorithm specifier determines how the sealed\ndata blob is constructed.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "keyId",
+            "description": "Unique identifier for the cryptographic key used to create the sealed data.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "plainTextType",
+            "description": "Data type of the plaintext sealed. Valid values are \"string\", \"int64-string\"\nand \"json-string\". Any \"*string\" type is UTF-8 encoded.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "SealedAttributeInput",
+        "description": "Sealed attribute input.",
+        "isOneOf": false,
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "algorithm",
+            "description": "Algorithm specifier. Specifies the cryptographic algorithms and payload\nformat used to create the sealed data.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "base64EncodedSealedData",
+            "description": "Base64 encoded sealed data. The algorithm specifier determines how the sealed\ndata blob is constructed.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "keyId",
+            "description": "Unique identifier for the cryptographic key used to create the sealed data.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "plainTextType",
+            "description": "Data type of the plaintext sealed. Valid values are \"string\", \"int64-string\"\nand \"json-string\". Any \"*string\" type is UTF-8 encoded.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
         "enumValues": null,
         "possibleTypes": null
       },
@@ -3125,6 +3764,22 @@
         "isOneOf": null,
         "fields": [
           {
+            "name": "blockPhoneNumbersLimit",
+            "description": "The most numbers one blockPhoneNumbers request may name. A blocklist itself\nhas no size limit.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "Int",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "deletePhoneMessagesLimit",
             "description": "The most message ids one deletePhoneMessages request may name.",
             "args": [],
@@ -3237,6 +3892,22 @@
             "deprecationReason": null
           },
           {
+            "name": "unblockPhoneNumbersLimit",
+            "description": "The most ids one unblockPhoneNumbers request may name.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "Int",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "updatePhoneMessagesLimit",
             "description": "The most message ids one updatePhoneMessages request may name.",
             "args": [],
@@ -3255,6 +3926,42 @@
         ],
         "inputFields": null,
         "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "UnblockPhoneNumbersInput",
+        "description": "Input for unblockPhoneNumbers.",
+        "isOneOf": false,
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "ids",
+            "description": "IDs of the blocks to remove, as listBlockedPhoneNumbers returns them.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "SCALAR",
+                    "name": "ID",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
         "enumValues": null,
         "possibleTypes": null
       },

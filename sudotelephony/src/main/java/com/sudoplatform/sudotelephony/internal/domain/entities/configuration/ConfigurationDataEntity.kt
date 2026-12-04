@@ -19,6 +19,8 @@ package com.sudoplatform.sudotelephony.internal.domain.entities.configuration
  * @property listMaxLimit [Int] The largest page the list queries return.
  * @property deletePhoneMessagesLimit [Int] The most messages one delete may name.
  * @property updatePhoneMessagesLimit [Int] The most messages one update may name.
+ * @property blockPhoneNumbersLimit [Int] The most numbers one block request carries.
+ * @property unblockPhoneNumbersLimit [Int] The most IDs one unblock request carries.
  */
 internal data class ConfigurationDataEntity(
     val sudoOwnershipProofRequired: Boolean,
@@ -29,4 +31,6 @@ internal data class ConfigurationDataEntity(
     val listMaxLimit: Int,
     val deletePhoneMessagesLimit: Int,
     val updatePhoneMessagesLimit: Int,
+    val blockPhoneNumbersLimit: Int,
+    val unblockPhoneNumbersLimit: Int,
 )

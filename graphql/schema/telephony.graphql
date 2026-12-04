@@ -18,6 +18,30 @@ input OwnerInput {
 }
 
 """
+A value sealed by the client.
+"""
+type SealedAttribute {
+  """
+  Algorithm specifier. Specifies the cryptographic algorithms and payload
+  format used to create the sealed data.
+  """
+  algorithm: String!
+  """
+  Unique identifier for the cryptographic key used to create the sealed data.
+  """
+  keyId: String!
+  """
+  Data type of the plaintext sealed. Valid values are "string", "int64-string"
+  and "json-string". Any "*string" type is UTF-8 encoded.
+  """
+  plainTextType: String!
+  """
+  Base64 encoded sealed data. The algorithm specifier determines how the sealed
+  data blob is constructed.
+  """
+  base64EncodedSealedData: String!
+}
+"""
 How the deployment is configured, so that clients can follow its rules
 without hard-coding them.
 """
@@ -59,6 +83,15 @@ type TelephonyConfigurationData {
   The most message ids one updatePhoneMessages request may name.
   """
   updatePhoneMessagesLimit: Int!
+  """
+  The most numbers one blockPhoneNumbers request may name. A blocklist itself
+  has no size limit.
+  """
+  blockPhoneNumbersLimit: Int!
+  """
+  The most ids one unblockPhoneNumbers request may name.
+  """
+  unblockPhoneNumbersLimit: Int!
 }
 
 """
@@ -494,6 +527,79 @@ type PhoneMessageConnection {
 }
 
 """
+A number the caller has blocked. A block covers all inbound communication from
+the number to the phone numbers the block covers. Today that is SMS: messages
+are dropped, so they are not stored and raise no notification or event.
+Channels added later, such as calls and voicemail, will respect the same
+blocks. Communication received before the block is kept. Blocking does not
+affect sending.
+"""
+type BlockedPhoneNumber {
+  """
+  ID of the block. The same number blocked in the same scope always has the
+  same ID.
+  """
+  id: ID!
+  """
+  ID of the user who blocked the number.
+  """
+  owner: ID!
+  """
+  Owners of the phone number a block of one phone number applies to. Empty for
+  a block of every phone number of the user.
+  """
+  owners: [Owner!]!
+  """
+  The phone number the block applies to. Null when it applies to every phone
+  number of the user.
+  """
+  phoneNumberId: ID
+  """
+  The blocked number, as sealed by the client when it blocked it.
+  """
+  sealedValue: SealedAttribute!
+  """
+  Version of this object, incremented on each update.
+  """
+  version: Int!
+  """
+  Time in milliseconds since 1970-01-01T00:00:00Z when the object was created.
+  """
+  createdAtEpochMs: Float!
+  """
+  Time in milliseconds since 1970-01-01T00:00:00Z when the object was last updated.
+  """
+  updatedAtEpochMs: Float!
+}
+"""
+A page of blocked numbers.
+"""
+type BlockedPhoneNumberConnection {
+  """
+  The blocked numbers on this page.
+  """
+  items: [BlockedPhoneNumber!]!
+  """
+  Pass to the next request to get the next page. Null on the last page.
+  """
+  nextToken: String
+}
+"""
+The outcome of blockPhoneNumbers or unblockPhoneNumbers.
+"""
+type BlockedPhoneNumberBatchResult {
+  """
+  IDs of the blocks the operation applied to. For blockPhoneNumbers, the ID of
+  each number's block, in request order.
+  """
+  succeededIds: [ID!]!
+  """
+  IDs of the blocks the operation did not apply to. The operation's
+  description says when.
+  """
+  failedIds: [ID!]!
+}
+"""
 Input for searchAvailablePhoneNumbers.
 """
 input SearchAvailablePhoneNumbersInput {
@@ -687,6 +793,88 @@ input UpdatePhoneMessagesInput {
 }
 
 """
+Sealed attribute input.
+"""
+input SealedAttributeInput {
+  """
+  Algorithm specifier. Specifies the cryptographic algorithms and payload
+  format used to create the sealed data.
+  """
+  algorithm: String!
+  """
+  Unique identifier for the cryptographic key used to create the sealed data.
+  """
+  keyId: String!
+  """
+  Data type of the plaintext sealed. Valid values are "string", "int64-string"
+  and "json-string". Any "*string" type is UTF-8 encoded.
+  """
+  plainTextType: String!
+  """
+  Base64 encoded sealed data. The algorithm specifier determines how the sealed
+  data blob is constructed.
+  """
+  base64EncodedSealedData: String!
+}
+"""
+A number to block.
+"""
+input BlockPhoneNumberInput {
+  """
+  The number to block: E.164, for example +14155550123, or a short code.
+  Spaces, dashes, dots and parentheses are ignored. The service does not keep
+  it in a form it can read.
+  """
+  phoneNumber: String!
+  """
+  The same number sealed with one of the client's keys, returned by
+  listBlockedPhoneNumbers so that the client can show its blocklist.
+  """
+  sealedValue: SealedAttributeInput!
+}
+"""
+Input for blockPhoneNumbers.
+"""
+input BlockPhoneNumbersInput {
+  """
+  The numbers to block.
+  """
+  phoneNumbers: [BlockPhoneNumberInput!]!
+  """
+  One of the caller's PROVISIONING, ACTIVE or SUSPENDED phone numbers, to block
+  the numbers for it only. Omit to block them for every phone number of the
+  caller, including numbers provisioned later.
+  """
+  phoneNumberId: ID
+}
+"""
+Input for unblockPhoneNumbers.
+"""
+input UnblockPhoneNumbersInput {
+  """
+  IDs of the blocks to remove, as listBlockedPhoneNumbers returns them.
+  """
+  ids: [ID!]!
+}
+"""
+Input for listBlockedPhoneNumbers.
+"""
+input ListBlockedPhoneNumbersInput {
+  """
+  List only the blocks of this phone number. Omit to list every block of the
+  caller, of every scope.
+  """
+  phoneNumberId: ID
+  """
+  Maximum number of items per page.
+  """
+  limit: Int
+  """
+  The nextToken returned by the previous page. Omit for the first page.
+  """
+  nextToken: String
+}
+"""
 Input for publishPhoneNumberUpdate. Mirrors PhoneNumber.
 """
 input PhoneNumberUpdateInput {
@@ -874,6 +1062,16 @@ type Query {
   listPhoneMessagesForConversationId(
     input: ListPhoneMessagesForConversationIdInput!
   ): PhoneMessageConnection!
+  """
+  List the caller's blocked numbers, oldest first. With a phoneNumberId, only
+  the blocks of that phone number are listed. A nextToken that the service
+  cannot decode, or that was issued by another list, is rejected with
+  InvalidArgumentError.
+  Errors: PhoneNumberNotFound when phoneNumberId names no number of the caller.
+  """
+  listBlockedPhoneNumbers(
+    input: ListBlockedPhoneNumbersInput
+  ): BlockedPhoneNumberConnection!
 }
 
 type Mutation {
@@ -909,6 +1107,30 @@ type Mutation {
   updatePhoneMessages(
     input: UpdatePhoneMessagesInput!
   ): PhoneMessageBatchResult!
+  """
+  Block numbers for the caller, so that all inbound communication from them is
+  dropped (SMS today; later channels respect the same blocks).
+  Blocking a number that is already blocked in the same scope succeeds and
+  keeps its block.
+  Errors: InvalidArgumentError when a number is not E.164 or a short code, or
+  a sealedValue has an unknown plainTextType; LimitExceededError when the
+  request names more than blockPhoneNumbersLimit numbers; PhoneNumberNotFound
+  when phoneNumberId names no number of the caller; InvalidPhoneNumberState
+  when that number is RELEASED or FAILED.
+  """
+  blockPhoneNumbers(
+    input: BlockPhoneNumbersInput!
+  ): BlockedPhoneNumberBatchResult!
+  """
+  Remove blocks of the caller. An ID with no block is reported in succeededIds,
+  so repeating an unblock succeeds. A block of another user is reported in
+  failedIds and never removed.
+  Errors: LimitExceededError when the request names more than
+  unblockPhoneNumbersLimit ids.
+  """
+  unblockPhoneNumbers(
+    input: UnblockPhoneNumbersInput!
+  ): BlockedPhoneNumberBatchResult!
   """
   Internal. Called by the service's stream processors to notify
   onPhoneNumberUpdate subscribers. IAM only.

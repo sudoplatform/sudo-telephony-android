@@ -31,5 +31,7 @@ class ConfigurationDataIntegrationTest : BaseIntegrationTest() {
             (config.phoneNumberSearchLifetime > Duration.ZERO) shouldBe true
             (config.deletePhoneMessagesLimit > 0) shouldBe true
             (config.updatePhoneMessagesLimit > 0) shouldBe true
+            (config.blockPhoneNumbersLimit > 0) shouldBe true
+            (config.unblockPhoneNumbersLimit > 0) shouldBe true
         }
 }

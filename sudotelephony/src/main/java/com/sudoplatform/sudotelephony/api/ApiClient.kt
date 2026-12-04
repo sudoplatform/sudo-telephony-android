@@ -13,12 +13,14 @@ import com.amplifyframework.core.Action
 import com.amplifyframework.core.Consumer
 import com.apollographql.apollo.api.Optional
 import com.sudoplatform.sudologging.Logger
+import com.sudoplatform.sudotelephony.graphql.BlockPhoneNumbersMutation
 import com.sudoplatform.sudotelephony.graphql.DeletePhoneMessagesMutation
 import com.sudoplatform.sudotelephony.graphql.DeprovisionPhoneNumberMutation
 import com.sudoplatform.sudotelephony.graphql.GetPhoneMessageQuery
 import com.sudoplatform.sudotelephony.graphql.GetPhoneNumberQuery
 import com.sudoplatform.sudotelephony.graphql.GetSupportedCountriesForTelephonyQuery
 import com.sudoplatform.sudotelephony.graphql.GetTelephonyConfigQuery
+import com.sudoplatform.sudotelephony.graphql.ListBlockedPhoneNumbersQuery
 import com.sudoplatform.sudotelephony.graphql.ListPhoneMessagesForConversationIdQuery
 import com.sudoplatform.sudotelephony.graphql.ListPhoneMessagesForPhoneNumberIdQuery
 import com.sudoplatform.sudotelephony.graphql.ListPhoneNumbersForSudoIdQuery
@@ -27,14 +29,18 @@ import com.sudoplatform.sudotelephony.graphql.OnPhoneMessageEventSubscription
 import com.sudoplatform.sudotelephony.graphql.OnPhoneNumberUpdateSubscription
 import com.sudoplatform.sudotelephony.graphql.ProvisionPhoneNumberMutation
 import com.sudoplatform.sudotelephony.graphql.SearchAvailablePhoneNumbersQuery
+import com.sudoplatform.sudotelephony.graphql.UnblockPhoneNumbersMutation
 import com.sudoplatform.sudotelephony.graphql.UpdatePhoneMessagesMutation
+import com.sudoplatform.sudotelephony.graphql.type.BlockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.graphql.type.DeletePhoneMessagesInput
+import com.sudoplatform.sudotelephony.graphql.type.ListBlockedPhoneNumbersInput
 import com.sudoplatform.sudotelephony.graphql.type.ListPhoneMessagesForConversationIdInput
 import com.sudoplatform.sudotelephony.graphql.type.ListPhoneMessagesForPhoneNumberIdInput
 import com.sudoplatform.sudotelephony.graphql.type.ListPhoneNumbersForSudoIdInput
 import com.sudoplatform.sudotelephony.graphql.type.ListPhoneNumbersInput
 import com.sudoplatform.sudotelephony.graphql.type.ProvisionPhoneNumberInput
 import com.sudoplatform.sudotelephony.graphql.type.SearchAvailablePhoneNumbersInput
+import com.sudoplatform.sudotelephony.graphql.type.UnblockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.graphql.type.UpdatePhoneMessagesInput
 import com.sudoplatform.sudouser.amplify.GraphQLClient
 
@@ -165,6 +171,19 @@ open class ApiClient(
             mapOf("input" to input),
         )
 
+    /**
+     * Execute the `ListBlockedPhoneNumbers` query.
+     *
+     * @param input [ListBlockedPhoneNumbersInput] Paging parameters and, optionally, the phone number
+     *  whose blocks to list.
+     * @return [GraphQLResponse] carrying a page of sealed blocked phone numbers and any GraphQL errors.
+     */
+    open suspend fun listBlockedPhoneNumbersQuery(input: ListBlockedPhoneNumbersInput): GraphQLResponse<ListBlockedPhoneNumbersQuery.Data> =
+        this.graphQLClient.query<ListBlockedPhoneNumbersQuery, ListBlockedPhoneNumbersQuery.Data>(
+            ListBlockedPhoneNumbersQuery.OPERATION_DOCUMENT,
+            mapOf("input" to Optional.presentIfNotNull(input)),
+        )
+
     // Mutations
 
     /**
@@ -213,6 +232,31 @@ open class ApiClient(
     open suspend fun updatePhoneMessagesMutation(input: UpdatePhoneMessagesInput): GraphQLResponse<UpdatePhoneMessagesMutation.Data> =
         this.graphQLClient.mutate<UpdatePhoneMessagesMutation, UpdatePhoneMessagesMutation.Data>(
             UpdatePhoneMessagesMutation.OPERATION_DOCUMENT,
+            mapOf("input" to input),
+        )
+
+    /**
+     * Execute the `BlockPhoneNumbers` mutation.
+     *
+     * @param input [BlockPhoneNumbersInput] The sealed numbers to block and, optionally, the phone number to
+     *  block them for.
+     * @return [GraphQLResponse] carrying the batch outcome and any GraphQL errors.
+     */
+    open suspend fun blockPhoneNumbersMutation(input: BlockPhoneNumbersInput): GraphQLResponse<BlockPhoneNumbersMutation.Data> =
+        this.graphQLClient.mutate<BlockPhoneNumbersMutation, BlockPhoneNumbersMutation.Data>(
+            BlockPhoneNumbersMutation.OPERATION_DOCUMENT,
+            mapOf("input" to input),
+        )
+
+    /**
+     * Execute the `UnblockPhoneNumbers` mutation.
+     *
+     * @param input [UnblockPhoneNumbersInput] IDs of the blocks to remove.
+     * @return [GraphQLResponse] carrying the batch outcome and any GraphQL errors.
+     */
+    open suspend fun unblockPhoneNumbersMutation(input: UnblockPhoneNumbersInput): GraphQLResponse<UnblockPhoneNumbersMutation.Data> =
+        this.graphQLClient.mutate<UnblockPhoneNumbersMutation, UnblockPhoneNumbersMutation.Data>(
+            UnblockPhoneNumbersMutation.OPERATION_DOCUMENT,
             mapOf("input" to input),
         )
 

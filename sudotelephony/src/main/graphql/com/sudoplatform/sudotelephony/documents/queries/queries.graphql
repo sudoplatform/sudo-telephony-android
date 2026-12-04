@@ -61,3 +61,11 @@ query ListPhoneMessagesForConversationId($input: ListPhoneMessagesForConversatio
     nextToken
   }
 }
+query ListBlockedPhoneNumbers($input: ListBlockedPhoneNumbersInput) {
+  listBlockedPhoneNumbers(input: $input) {
+    items {
+      ...BlockedPhoneNumber
+    }
+    nextToken
+  }
+}

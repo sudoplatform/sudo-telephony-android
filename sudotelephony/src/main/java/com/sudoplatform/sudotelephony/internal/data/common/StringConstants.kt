@@ -64,6 +64,8 @@ internal object StringConstants {
     const val EMPTY_KEY_ARCHIVE_MSG = "The key archive is empty"
     const val SINGLETON_KEY_PAIR_NOT_FOUND_MSG =
         "This device doesn't have the shared key pair. Create it, or import a key backup that contains it."
+    const val DEPROVISION_WRONG_PHONE_NUMBER_MSG =
+        "The service returned a different phone number than the one released. No key was removed from this device."
     const val KEY_PAIR_REMOVAL_FAILED_MSG =
         "The phone number was released, but its key couldn't be removed from this device."
     const val SINGLETON_KEY_PAIR_NOT_ENFORCED_MSG =
@@ -72,4 +74,10 @@ internal object StringConstants {
         "User client does not have subject. Is the user authenticated?"
     const val PHONE_MESSAGE_KEY_NOT_FOUND_MSG =
         "The key that sealed this message is not held on this device"
+    const val NO_BLOCKED_PHONE_NUMBERS_ERROR_MSG = "No blocked phone numbers returned."
+    const val BLOCKED_PHONE_NUMBER_BATCH_LIMIT_EXCEEDED_MSG =
+        "The request names more numbers than the service accepts in one request"
+    const val BLOCKED_PHONE_NUMBER_KEY_NOT_FOUND_MSG =
+        "The key that sealed this blocked phone number is not held on this device"
+    const val UNSUPPORTED_SEALING_ALGORITHM_MSG = "Unsupported sealing algorithm"
 }

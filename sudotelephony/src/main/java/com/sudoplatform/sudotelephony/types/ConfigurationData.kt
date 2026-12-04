@@ -28,6 +28,10 @@ import java.time.Duration
  *  may name.
  * @property updatePhoneMessagesLimit [Int] The most messages one call to update phone messages
  *  may name.
+ * @property blockPhoneNumbersLimit [Int] The most numbers one block request carries. Blocking
+ *  phone numbers splits a larger list into several requests.
+ * @property unblockPhoneNumbersLimit [Int] The most IDs one unblock request carries. Unblocking
+ *  phone numbers splits a larger list into several requests.
  */
 @Parcelize
 data class ConfigurationData(
@@ -39,4 +43,6 @@ data class ConfigurationData(
     val listMaxLimit: Int,
     val deletePhoneMessagesLimit: Int,
     val updatePhoneMessagesLimit: Int,
+    val blockPhoneNumbersLimit: Int,
+    val unblockPhoneNumbersLimit: Int,
 ) : Parcelable

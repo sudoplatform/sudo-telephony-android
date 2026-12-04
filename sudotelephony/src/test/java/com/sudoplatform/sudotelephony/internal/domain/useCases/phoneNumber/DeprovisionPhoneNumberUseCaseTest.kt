@@ -129,6 +129,63 @@ class DeprovisionPhoneNumberUseCaseTest : BaseTests() {
         }
 
     @Test
+    fun `execute() should throw and remove no key pairs when the service returns a different number`() =
+        runTest {
+            mockPhoneNumberService.stub {
+                onBlocking { deprovision(any()) } doReturn
+                    EntityDataFactory.phoneNumberEntity(
+                        id = "otherPhoneNumberId",
+                        state = PhoneNumberStateEntity.Released,
+                        keyIds = listOf("otherKeyId"),
+                    )
+            }
+            val useCase =
+                DeprovisionPhoneNumberUseCase(mockPhoneNumberService, mockServiceKeyManager, mockUseCaseLogger)
+
+            shouldThrow<PhoneNumberException.FailedException> {
+                useCase.execute("mockPhoneNumberId")
+            }
+
+            verify(mockPhoneNumberService).deprovision(eq("mockPhoneNumberId"))
+            verify(mockUseCaseLogger).error(argThat<String> { contains("otherPhoneNumberId") })
+        }
+
+    @Test
+    fun `execute() should throw when a singleton key pair is enforced and the service returns a different number`() =
+        runTest {
+            mockPhoneNumberService.stub {
+                onBlocking { deprovision(any()) } doReturn
+                    EntityDataFactory.phoneNumberEntity(id = "otherPhoneNumberId", state = PhoneNumberStateEntity.Released)
+            }
+
+            shouldThrow<PhoneNumberException.FailedException> {
+                singletonInstanceUnderTest.execute("mockPhoneNumberId")
+            }
+
+            verify(mockPhoneNumberService).deprovision(eq("mockPhoneNumberId"))
+        }
+
+    @Test
+    fun `execute() should return the number and remove no key pairs when it is not released`() =
+        runTest {
+            val active =
+                EntityDataFactory.phoneNumberEntity(
+                    state = PhoneNumberStateEntity.Active,
+                    keyIds = listOf("mockKeyId1"),
+                )
+            mockPhoneNumberService.stub {
+                onBlocking { deprovision(any()) } doReturn active
+            }
+            val useCase =
+                DeprovisionPhoneNumberUseCase(mockPhoneNumberService, mockServiceKeyManager, mockUseCaseLogger)
+
+            useCase.execute("mockPhoneNumberId") shouldBe active
+
+            verify(mockPhoneNumberService).deprovision(eq("mockPhoneNumberId"))
+            verify(mockUseCaseLogger).warning(argThat<String> { contains("mockKeyId1") })
+        }
+
+    @Test
     fun `execute() should propagate a state exception with the reported state`() =
         runTest {
             mockPhoneNumberService.stub {

@@ -9,6 +9,7 @@ package com.sudoplatform.sudotelephony.internal.data.common.transformers
 import com.amplifyframework.api.ApiException
 import com.amplifyframework.api.graphql.GraphQLResponse
 import com.sudoplatform.sudotelephony.SudoTelephonyClient
+import com.sudoplatform.sudotelephony.SudoTelephonyClient.BlockedPhoneNumberException
 import com.sudoplatform.sudotelephony.SudoTelephonyClient.ConfigurationDataException
 import com.sudoplatform.sudotelephony.SudoTelephonyClient.CryptographicKeysException
 import com.sudoplatform.sudotelephony.SudoTelephonyClient.PhoneMessageException
@@ -344,6 +345,84 @@ internal object ErrorTransformer {
             is PhoneMessageException,
             -> e
             else -> PhoneMessageException.UnknownException(e)
+        }
+
+    /**
+     * Interprets a GraphQL error and converts it to an appropriate
+     * [BlockedPhoneNumberException].
+     *
+     * @param e [GraphQLResponse.Error] The GraphQL error to interpret.
+     * @return The corresponding [BlockedPhoneNumberException].
+     */
+    fun interpretBlockedPhoneNumberError(e: GraphQLResponse.Error): BlockedPhoneNumberException {
+        val httpStatusCode = e.extensions?.get(HTTP_STATUS_CODE_KEY) as Int?
+        val error = e.extensions?.get(StringConstants.ERROR_TYPE)?.toString() ?: ""
+        if (httpStatusCode == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            return BlockedPhoneNumberException.AuthenticationException("$e")
+        }
+        if (httpStatusCode != null && httpStatusCode >= HttpURLConnection.HTTP_INTERNAL_ERROR) {
+            return BlockedPhoneNumberException.FailedException("$e")
+        }
+        if (error.contains(StringConstants.ERROR_INVALID_PHONE_NUMBER_STATE)) {
+            return BlockedPhoneNumberException.InvalidPhoneNumberStateException(
+                state = currentStateFrom(e),
+                message = StringConstants.INVALID_PHONE_NUMBER_STATE_MSG,
+            )
+        }
+        if (error.contains(StringConstants.ERROR_PHONE_NUMBER_NOT_FOUND)) {
+            return BlockedPhoneNumberException.PhoneNumberNotFoundException(
+                StringConstants.PHONE_NUMBER_NOT_FOUND_MSG,
+            )
+        }
+        if (error.contains(StringConstants.ERROR_LIMIT_EXCEEDED)) {
+            return BlockedPhoneNumberException.LimitExceededException(
+                StringConstants.BLOCKED_PHONE_NUMBER_BATCH_LIMIT_EXCEEDED_MSG,
+            )
+        }
+        if (error.contains(StringConstants.ERROR_INVALID_ARGUMENT)) {
+            return BlockedPhoneNumberException.InvalidArgumentException(
+                StringConstants.INVALID_ARGUMENT_ERROR_MSG,
+            )
+        }
+        if (error.contains(StringConstants.ERROR_IDENTITY_CONTEXT_MISSING)) {
+            return BlockedPhoneNumberException.IdentityContextMissingException(
+                StringConstants.IDENTITY_CONTEXT_MISSING_MSG,
+            )
+        }
+        if (error.contains(StringConstants.ERROR_SERVICE)) {
+            return BlockedPhoneNumberException.ServiceException(StringConstants.SERVICE_ERROR_MSG)
+        }
+        return BlockedPhoneNumberException.FailedException(e.toString())
+    }
+
+    /**
+     * Interprets a throwable exception and converts it to an appropriate
+     * [BlockedPhoneNumberException].
+     *
+     * A [ConfigurationDataException], raised while a block or unblock reads its request
+     * limit, becomes the [BlockedPhoneNumberException] of the same name with the same message
+     * and cause.
+     *
+     * @param e [Throwable] The throwable to interpret.
+     * @return [Throwable] The corresponding exception, which may be the original exception if
+     *  already handled.
+     */
+    fun interpretBlockedPhoneNumberException(e: Throwable): Throwable =
+        when (e) {
+            is CancellationException,
+            is BlockedPhoneNumberException,
+            -> e
+            is ConfigurationDataException.FailedException ->
+                BlockedPhoneNumberException.FailedException(e.message, e.cause)
+            is ConfigurationDataException.AuthenticationException ->
+                BlockedPhoneNumberException.AuthenticationException(e.message, e.cause)
+            is ConfigurationDataException.IdentityContextMissingException ->
+                BlockedPhoneNumberException.IdentityContextMissingException(e.message, e.cause)
+            is ConfigurationDataException.ServiceException ->
+                BlockedPhoneNumberException.ServiceException(e.message, e.cause)
+            is ConfigurationDataException.UnknownException ->
+                BlockedPhoneNumberException.UnknownException(e.cause ?: e)
+            else -> BlockedPhoneNumberException.UnknownException(e)
         }
 
     /**

@@ -6,6 +6,10 @@
 
 package com.sudoplatform.sudotelephony.data
 
+import com.sudoplatform.sudotelephony.internal.domain.entities.blockedPhoneNumber.BlockedPhoneNumberEntity
+import com.sudoplatform.sudotelephony.internal.domain.entities.blockedPhoneNumber.PartialBlockedPhoneNumberEntity
+import com.sudoplatform.sudotelephony.internal.domain.entities.blockedPhoneNumber.SealedBlockedPhoneNumberEntity
+import com.sudoplatform.sudotelephony.internal.domain.entities.common.SealedAttributeEntity
 import com.sudoplatform.sudotelephony.internal.domain.entities.configuration.ConfigurationDataEntity
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneMessage.PartialPhoneMessageEntity
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneMessage.PhoneMessageDirectionEntity
@@ -244,15 +248,81 @@ internal object EntityDataFactory {
     )
 
     /** A [ConfigurationDataEntity] fixture. */
-    fun configurationDataEntity(sudoOwnershipProofRequired: Boolean = true) =
-        ConfigurationDataEntity(
-            sudoOwnershipProofRequired = sudoOwnershipProofRequired,
-            phoneNumberSearchDefaultLimit = 10,
-            phoneNumberSearchMaxLimit = 50,
-            phoneNumberSearchLifetimeMs = 900_000,
-            listDefaultLimit = 20,
-            listMaxLimit = 100,
-            deletePhoneMessagesLimit = 100,
-            updatePhoneMessagesLimit = 100,
-        )
+    fun configurationDataEntity(
+        sudoOwnershipProofRequired: Boolean = true,
+        blockPhoneNumbersLimit: Int = 100,
+        unblockPhoneNumbersLimit: Int = 100,
+    ) = ConfigurationDataEntity(
+        sudoOwnershipProofRequired = sudoOwnershipProofRequired,
+        phoneNumberSearchDefaultLimit = 10,
+        phoneNumberSearchMaxLimit = 50,
+        phoneNumberSearchLifetimeMs = 900_000,
+        listDefaultLimit = 20,
+        listMaxLimit = 100,
+        deletePhoneMessagesLimit = 100,
+        updatePhoneMessagesLimit = 100,
+        blockPhoneNumbersLimit = blockPhoneNumbersLimit,
+        unblockPhoneNumbersLimit = unblockPhoneNumbersLimit,
+    )
+
+    /** The sealed blocked number used in blocked phone number fixtures. */
+    const val SEALED_BLOCKED_NUMBER = "sealedBlockedNumberBase64"
+
+    /** A [SealedAttributeEntity] fixture, as the sealer would produce it. */
+    fun sealedAttributeEntity(
+        algorithm: String = "AES/GCM/NoPadding",
+        keyId: String = "mockSymmetricKeyId",
+        base64EncodedSealedData: String = SEALED_BLOCKED_NUMBER,
+    ) = SealedAttributeEntity(
+        algorithm = algorithm,
+        keyId = keyId,
+        plainTextType = "string",
+        base64EncodedSealedData = base64EncodedSealedData,
+    )
+
+    /** A [SealedBlockedPhoneNumberEntity] fixture, with the blocked number still sealed. */
+    fun sealedBlockedPhoneNumberEntity(
+        id: String = "mockBlockId",
+        phoneNumberId: String? = "mockPhoneNumberId",
+        sealedValue: SealedAttributeEntity = sealedAttributeEntity(),
+    ) = SealedBlockedPhoneNumberEntity(
+        id = id,
+        owner = "mockOwner",
+        owners = listOf(ownerEntity()),
+        phoneNumberId = phoneNumberId,
+        sealedValue = sealedValue,
+        version = 1,
+        createdAt = Date(CREATED_AT_EPOCH_MS.toLong()),
+        updatedAt = Date(UPDATED_AT_EPOCH_MS.toLong()),
+    )
+
+    /** A [BlockedPhoneNumberEntity] fixture matching [sealedBlockedPhoneNumberEntity], unsealed. */
+    fun blockedPhoneNumberEntity(
+        id: String = "mockBlockId",
+        phoneNumberId: String? = "mockPhoneNumberId",
+        phoneNumber: String = "+14155559876",
+    ) = BlockedPhoneNumberEntity(
+        id = id,
+        owner = "mockOwner",
+        owners = listOf(ownerEntity()),
+        phoneNumberId = phoneNumberId,
+        phoneNumber = phoneNumber,
+        version = 1,
+        createdAt = Date(CREATED_AT_EPOCH_MS.toLong()),
+        updatedAt = Date(UPDATED_AT_EPOCH_MS.toLong()),
+    )
+
+    /** A [PartialBlockedPhoneNumberEntity] fixture matching [sealedBlockedPhoneNumberEntity]. */
+    fun partialBlockedPhoneNumberEntity(
+        id: String = "mockBlockId",
+        phoneNumberId: String? = "mockPhoneNumberId",
+    ) = PartialBlockedPhoneNumberEntity(
+        id = id,
+        owner = "mockOwner",
+        owners = listOf(ownerEntity()),
+        phoneNumberId = phoneNumberId,
+        version = 1,
+        createdAt = Date(CREATED_AT_EPOCH_MS.toLong()),
+        updatedAt = Date(UPDATED_AT_EPOCH_MS.toLong()),
+    )
 }

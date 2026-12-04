@@ -98,6 +98,8 @@ class SudoTelephonyGetConfigurationDataTest : BaseTests() {
                     listMaxLimit = 100,
                     deletePhoneMessagesLimit = 100,
                     updatePhoneMessagesLimit = 100,
+                    blockPhoneNumbersLimit = 100,
+                    unblockPhoneNumbersLimit = 100,
                 )
 
             verify(mockUseCaseFactory).createGetConfigurationDataUseCase()

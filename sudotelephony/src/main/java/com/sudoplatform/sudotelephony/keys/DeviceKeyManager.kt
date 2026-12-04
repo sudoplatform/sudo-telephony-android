@@ -117,7 +117,8 @@ internal interface DeviceKeyManager {
     ): ByteArray
 
     /**
-     * Replace the keys in the store with those held in [archiveData] for the store's namespace.
+     * Replace the keys in the store with those held in [archiveData] for the store's namespace,
+     * including the user's symmetric key and the record of its identifier.
      *
      * Every existing key is removed first, so importing an archive makes the store match the
      * archive rather than merging into it. Keys are removed only once the archive has been read
@@ -131,7 +132,8 @@ internal interface DeviceKeyManager {
     fun importKeys(archiveData: ByteArray)
 
     /**
-     * Export the keys in the store as an archive.
+     * Export the keys in the store as an archive, including the user's symmetric key and the
+     * record of its identifier. Public keys are left out.
      *
      * @return The key archive.
      * @throws [DeviceKeyManagerException.SecureKeyArchiveException] if the archive cannot be
@@ -141,7 +143,8 @@ internal interface DeviceKeyManager {
     fun exportKeys(): ByteArray
 
     /**
-     * Remove all the keys from the [DeviceKeyManager].
+     * Remove all the keys from the [DeviceKeyManager], including the user's symmetric key and
+     * the record of its identifier.
      *
      * @throws [DeviceKeyManagerException.UnknownException] if the keys could not be removed.
      */

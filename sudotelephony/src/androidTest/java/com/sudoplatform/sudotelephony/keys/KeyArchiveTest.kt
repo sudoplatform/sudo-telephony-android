@@ -49,6 +49,10 @@ import java.util.zip.GZIPOutputStream
  */
 @RunWith(AndroidJUnit4::class)
 class KeyArchiveTest {
+    private companion object {
+        const val ARCHIVE_PASSWORD = "correct horse battery staple"
+    }
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private val logger = Logger("tels-key-archive-test", AndroidUtilsLogDriver(LogLevel.INFO))
@@ -158,6 +162,37 @@ class KeyArchiveTest {
 
         target.privateKeyExists(keyPair.keyId) shouldBe true
         Unsealer(target).unseal(keyPair.keyId, sealed) shouldBe body
+    }
+
+    @Test
+    fun importKeysWithPasswordShouldMakeSealedContentReadableOnAnotherStore() {
+        val keyPair = source.generateKeyPair()
+        val body = "Hello from the telephony service"
+        val sealed = seal(sourceKeyManager, keyPair.keyId, body)
+
+        val archive = source.exportKeys(ARCHIVE_PASSWORD)
+        source.removeAllKeys()
+        target.privateKeyExists(keyPair.keyId) shouldBe false
+
+        target.importKeys(archive, ARCHIVE_PASSWORD)
+
+        target.privateKeyExists(keyPair.keyId) shouldBe true
+        Unsealer(target).unseal(keyPair.keyId, sealed) shouldBe body
+    }
+
+    @Test
+    fun importKeysWithTheWrongPasswordShouldFailAndKeepTheKeys() {
+        val exported = source.generateKeyPair()
+        val archive = source.exportKeys(ARCHIVE_PASSWORD)
+        source.removeAllKeys()
+        val own = target.generateKeyPair()
+
+        shouldThrow<DeviceKeyManager.DeviceKeyManagerException.InvalidPasswordException> {
+            target.importKeys(archive, "not the password")
+        }
+
+        target.privateKeyExists(own.keyId) shouldBe true
+        target.privateKeyExists(exported.keyId) shouldBe false
     }
 
     @Test

@@ -54,6 +54,15 @@ internal interface DeviceKeyManager {
             cause: Throwable? = null,
         ) : DeviceKeyManagerException(message = message, cause = cause)
 
+        /**
+         * A password-protected key archive could not be decrypted, because the password is
+         * wrong or the archive has been altered.
+         */
+        class InvalidPasswordException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : DeviceKeyManagerException(message = message, cause = cause)
+
         /** An unexpected failure. */
         class UnknownException(
             message: String? = null,
@@ -132,8 +141,29 @@ internal interface DeviceKeyManager {
     fun importKeys(archiveData: ByteArray)
 
     /**
-     * Export the keys in the store as an archive, including the user's symmetric key and the
-     * record of its identifier. Public keys are left out.
+     * Replace the keys in the store with those held in the password-protected [archiveData] for
+     * the store's namespace.
+     *
+     * Every existing key is removed first, so importing an archive makes the store match the
+     * archive rather than merging into it. Keys are removed only once the archive has been
+     * decrypted and found to hold keys for the namespace.
+     *
+     * @param archiveData [ByteArray] The password-protected key archive to import.
+     * @param password [String] The password the archive was exported with.
+     * @throws [DeviceKeyManagerException.InvalidPasswordException] if the archive cannot be
+     *  decrypted with [password]. The existing keys are kept.
+     * @throws [DeviceKeyManagerException.SecureKeyArchiveException] if the archive cannot be
+     *  read, is not password protected, or holds no keys for the store's namespace. The existing
+     *  keys are kept.
+     */
+    @Throws(DeviceKeyManagerException::class)
+    fun importKeys(
+        archiveData: ByteArray,
+        password: String,
+    )
+
+    /**
+     * Export the keys in the store as an archive.
      *
      * @return The key archive.
      * @throws [DeviceKeyManagerException.SecureKeyArchiveException] if the archive cannot be
@@ -143,8 +173,18 @@ internal interface DeviceKeyManager {
     fun exportKeys(): ByteArray
 
     /**
-     * Remove all the keys from the [DeviceKeyManager], including the user's symmetric key and
-     * the record of its identifier.
+     * Export the keys in the store as an archive encrypted with a key derived from [password].
+     *
+     * @param password [String] The password to protect the archive with.
+     * @return The password-protected key archive.
+     * @throws [DeviceKeyManagerException.SecureKeyArchiveException] if the archive cannot be
+     *  written.
+     */
+    @Throws(DeviceKeyManagerException::class)
+    fun exportKeys(password: String): ByteArray
+
+    /**
+     * Remove all the keys from the [DeviceKeyManager].
      *
      * @throws [DeviceKeyManagerException.UnknownException] if the keys could not be removed.
      */

@@ -468,6 +468,8 @@ internal object ErrorTransformer {
             -> e
             is DeviceKeyManager.DeviceKeyManagerException.SecureKeyArchiveException ->
                 CryptographicKeysException.SecureKeyArchiveException(e.message, e)
+            is DeviceKeyManager.DeviceKeyManagerException.InvalidPasswordException ->
+                CryptographicKeysException.InvalidPasswordException(e.message, e)
             else -> CryptographicKeysException.UnknownException(e)
         }
 

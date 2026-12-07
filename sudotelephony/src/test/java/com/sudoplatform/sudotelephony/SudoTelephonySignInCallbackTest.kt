@@ -178,11 +178,11 @@ class SudoTelephonySignInCallbackTest : BaseTests() {
     @Test
     fun `key export should not check sign in`() =
         runTest {
-            mockServiceKeyManager.stub { onBlocking { exportKeys() } doReturn byteArrayOf(1) }
+            mockServiceKeyManager.stub { onBlocking { exportKeys("password") } doReturn byteArrayOf(1) }
             val callback = RecordingCallback(failing = true)
             client.setSignInCallback(callback)
 
-            client.exportKeys() shouldBe byteArrayOf(1)
+            client.exportKeys("password") shouldBe byteArrayOf(1)
 
             callback.calls shouldBe 0
         }

@@ -357,18 +357,42 @@ class Samples : BaseTests() {
         )
     }
 
+    @Suppress("DEPRECATION")
     suspend fun exportKeys(telephonyClient: SudoTelephonyClient) {
         // The archive holds the private keys that unseal message content, so treat it as a
         // secret: store it encrypted and transfer it over a channel you trust.
         val archive: ByteArray = telephonyClient.exportKeys()
     }
 
+    @Suppress("DEPRECATION")
     suspend fun importKeys(
         telephonyClient: SudoTelephonyClient,
         archive: ByteArray,
     ) {
         // Replaces every key on this device, making the numbers' messages readable here.
         telephonyClient.importKeys(archive)
+    }
+
+    suspend fun exportKeysWithPassword(
+        telephonyClient: SudoTelephonyClient,
+        password: String,
+    ) {
+        // The archive is encrypted with a key derived from the password. Ask the user for a
+        // strong password, and don't store it alongside the archive.
+        val archive: ByteArray = telephonyClient.exportKeys(password)
+    }
+
+    suspend fun importKeysWithPassword(
+        telephonyClient: SudoTelephonyClient,
+        archive: ByteArray,
+        password: String,
+    ) {
+        try {
+            // Replaces every key on this device, making the numbers' messages readable here.
+            telephonyClient.importKeys(archive, password)
+        } catch (e: SudoTelephonyClient.CryptographicKeysException.InvalidPasswordException) {
+            // The password is wrong. The keys already on this device are kept, so ask again.
+        }
     }
 
     suspend fun createSingletonKeysIfAbsent(telephonyClient: SudoTelephonyClient) {

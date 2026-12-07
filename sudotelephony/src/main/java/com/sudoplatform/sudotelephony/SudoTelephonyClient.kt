@@ -521,8 +521,45 @@ interface SudoTelephonyClient : AutoCloseable {
      *  keys for this client's namespace. The existing keys are kept.
      * @sample com.sudoplatform.sudotelephony.samples.Samples.importKeys
      */
+    @Deprecated(
+        "The archive is not encrypted. Import a password-protected archive instead.",
+        ReplaceWith("importKeys(archiveData, password)"),
+    )
     @Throws(CryptographicKeysException::class)
     suspend fun importKeys(archiveData: ByteArray)
+
+    /**
+     * Replace the cryptographic keys held on this device with those in the password-protected
+     * [archiveData].
+     *
+     * A phone number's messages can only be unsealed with the private key generated when the
+     * number was provisioned, so importing an archive exported from another device is how a
+     * number's messages become readable there.
+     *
+     * Every key already on this device is removed first, so the store ends up matching the
+     * archive rather than merging with it. Keys are removed only once the archive has been
+     * decrypted with [password].
+     *
+     * Only keys exported from the same key namespace ([Builder.setNamespace]) are imported, so a
+     * client on another device or platform must use the same namespace.
+     *
+     * @param archiveData [ByteArray] The key archive to import, as returned by
+     *  [exportKeys] with a password.
+     * @param password [String] The password the archive was exported with.
+     * @throws CryptographicKeysException.InvalidArgumentException if [archiveData] or
+     *  [password] is empty.
+     * @throws CryptographicKeysException.InvalidPasswordException if the archive cannot be
+     *  decrypted with [password], because the password is wrong or the archive has been altered.
+     * @throws CryptographicKeysException if the archive cannot be read, is not password
+     *  protected, or holds no keys for this client's namespace. In every failure case the
+     *  existing keys are kept.
+     * @sample com.sudoplatform.sudotelephony.samples.Samples.importKeysWithPassword
+     */
+    @Throws(CryptographicKeysException::class)
+    suspend fun importKeys(
+        archiveData: ByteArray,
+        password: String,
+    )
 
     /**
      * Export the cryptographic keys held on this device as an archive.
@@ -536,8 +573,31 @@ interface SudoTelephonyClient : AutoCloseable {
      * @throws CryptographicKeysException if the archive cannot be written.
      * @sample com.sudoplatform.sudotelephony.samples.Samples.exportKeys
      */
+    @Deprecated(
+        "The archive is not encrypted. Export a password-protected archive instead.",
+        ReplaceWith("exportKeys(password)"),
+    )
     @Throws(CryptographicKeysException::class)
     suspend fun exportKeys(): ByteArray
+
+    /**
+     * Export the cryptographic keys held on this device as an archive encrypted with a key
+     * derived from [password].
+     *
+     * The archive carries the private keys that unseal phone message content, encrypted so that
+     * it can only be imported with [password]. Its strength depends on the password, so use a
+     * strong one and keep it apart from the archive. The archive records this client's key
+     * namespace, and imports only into a client with the same namespace.
+     *
+     * @param password [String] The password to protect the archive with.
+     * @return The password-protected key archive, to be imported with [importKeys] and the same
+     *  password.
+     * @throws CryptographicKeysException.InvalidArgumentException if [password] is empty.
+     * @throws CryptographicKeysException if the archive cannot be written.
+     * @sample com.sudoplatform.sudotelephony.samples.Samples.exportKeysWithPassword
+     */
+    @Throws(CryptographicKeysException::class)
+    suspend fun exportKeys(password: String): ByteArray
 
     /**
      * Create the singleton key pair every phone number is sealed to, if this device does not
@@ -1236,6 +1296,15 @@ interface SudoTelephonyClient : AutoCloseable {
 
         /** The key archive could not be read or written. */
         class SecureKeyArchiveException(
+            message: String? = null,
+            cause: Throwable? = null,
+        ) : CryptographicKeysException(message = message, cause = cause)
+
+        /**
+         * A password-protected key archive could not be decrypted, because the password is
+         * wrong or the archive has been altered.
+         */
+        class InvalidPasswordException(
             message: String? = null,
             cause: Throwable? = null,
         ) : CryptographicKeysException(message = message, cause = cause)

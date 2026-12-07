@@ -35,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
  * Test the correct operation of [SudoTelephonyClient.importKeys] and
  * [SudoTelephonyClient.exportKeys] using mocks and spies.
  */
+@Suppress("DEPRECATION")
 @RunWith(RobolectricTestRunner::class)
 class SudoTelephonyKeyArchiveTest : BaseTests() {
     private val mockCountryService by before { mock<CountryService>() }
@@ -47,6 +48,8 @@ class SudoTelephonyKeyArchiveTest : BaseTests() {
     private val mockUseCaseFactory by before { mock<UseCaseFactory>() }
 
     private val archive = byteArrayOf(1, 2, 3, 4)
+
+    private val password = "correct horse battery staple"
 
     private val client by before {
         DefaultSudoTelephonyClient(
@@ -140,6 +143,120 @@ class SudoTelephonyKeyArchiveTest : BaseTests() {
 
             shouldThrow<CryptographicKeysException.UnknownException> {
                 client.importKeys(archive)
+            }
+        }
+
+    @Test
+    fun `exportKeys(password) should return the archive from the key manager`() =
+        runTest {
+            mockServiceKeyManager.stub { on { exportKeys(password) } doReturn archive }
+
+            client.exportKeys(password) shouldBe archive
+
+            verify(mockServiceKeyManager).exportKeys(eq(password))
+            verify(mockServiceKeyManager, never()).exportKeys()
+        }
+
+    @Test
+    fun `exportKeys(password) should reject an empty password without touching the key store`() =
+        runTest {
+            shouldThrow<CryptographicKeysException.InvalidArgumentException> {
+                client.exportKeys("")
+            }
+
+            verify(mockServiceKeyManager, never()).exportKeys(any<String>())
+            verify(mockServiceKeyManager, never()).exportKeys()
+        }
+
+    @Test
+    fun `exportKeys(password) should surface an archive failure`() =
+        runTest {
+            mockServiceKeyManager.stub {
+                on {
+                    exportKeys(any<String>())
+                } doThrow DeviceKeyManager.DeviceKeyManagerException.SecureKeyArchiveException("no")
+            }
+
+            shouldThrow<CryptographicKeysException.SecureKeyArchiveException> {
+                client.exportKeys(password)
+            }
+        }
+
+    @Test
+    fun `exportKeys(password) should wrap an unexpected failure`() =
+        runTest {
+            mockServiceKeyManager.stub { on { exportKeys(any<String>()) } doThrow RuntimeException("boom") }
+
+            shouldThrow<CryptographicKeysException.UnknownException> {
+                client.exportKeys(password)
+            }
+        }
+
+    @Test
+    fun `importKeys(password) should pass the archive and password to the key manager`() =
+        runTest {
+            client.importKeys(archive, password)
+
+            verify(mockServiceKeyManager).importKeys(eq(archive), eq(password))
+            verify(mockServiceKeyManager, never()).importKeys(any())
+        }
+
+    @Test
+    fun `importKeys(password) should reject an empty archive without touching the key store`() =
+        runTest {
+            shouldThrow<CryptographicKeysException.InvalidArgumentException> {
+                client.importKeys(byteArrayOf(), password)
+            }
+
+            verify(mockServiceKeyManager, never()).importKeys(any(), any())
+        }
+
+    @Test
+    fun `importKeys(password) should reject an empty password without touching the key store`() =
+        runTest {
+            shouldThrow<CryptographicKeysException.InvalidArgumentException> {
+                client.importKeys(archive, "")
+            }
+
+            verify(mockServiceKeyManager, never()).importKeys(any(), any())
+            verify(mockServiceKeyManager, never()).importKeys(any())
+        }
+
+    @Test
+    fun `importKeys(password) should surface a wrong password`() =
+        runTest {
+            mockServiceKeyManager.stub {
+                on {
+                    importKeys(any(), any())
+                } doThrow DeviceKeyManager.DeviceKeyManagerException.InvalidPasswordException("wrong")
+            }
+
+            shouldThrow<CryptographicKeysException.InvalidPasswordException> {
+                client.importKeys(archive, password)
+            }
+        }
+
+    @Test
+    fun `importKeys(password) should surface an archive failure`() =
+        runTest {
+            mockServiceKeyManager.stub {
+                on {
+                    importKeys(any(), any())
+                } doThrow DeviceKeyManager.DeviceKeyManagerException.SecureKeyArchiveException("bad")
+            }
+
+            shouldThrow<CryptographicKeysException.SecureKeyArchiveException> {
+                client.importKeys(archive, password)
+            }
+        }
+
+    @Test
+    fun `importKeys(password) should wrap an unexpected failure`() =
+        runTest {
+            mockServiceKeyManager.stub { on { importKeys(any(), any()) } doThrow RuntimeException("boom") }
+
+            shouldThrow<CryptographicKeysException.UnknownException> {
+                client.importKeys(archive, password)
             }
         }
 }

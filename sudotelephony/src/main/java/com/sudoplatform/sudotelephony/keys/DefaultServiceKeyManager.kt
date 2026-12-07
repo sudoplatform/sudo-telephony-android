@@ -309,6 +309,15 @@ internal class DefaultServiceKeyManager(
         }
     }
 
+    override fun importKeys(
+        archiveData: ByteArray,
+        password: String,
+    ) {
+        synchronized(singletonLock) {
+            super.importKeys(archiveData, password)
+        }
+    }
+
     /**
      * The recorded singleton key pair, or `null` if its private key is not on this device.
      *

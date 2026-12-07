@@ -62,6 +62,7 @@ internal object StringConstants {
     const val NO_BATCH_RESULT_ERROR_MSG = "No batch result returned."
     const val MESSAGE_BATCH_LIMIT_EXCEEDED_MSG = "A batch may name at most 100 messages"
     const val EMPTY_KEY_ARCHIVE_MSG = "The key archive is empty"
+    const val EMPTY_KEY_ARCHIVE_PASSWORD_MSG = "The key archive password is empty"
     const val SINGLETON_KEY_PAIR_NOT_FOUND_MSG =
         "This device doesn't have the shared key pair. Create it, or import a key backup that contains it."
     const val DEPROVISION_WRONG_PHONE_NUMBER_MSG =

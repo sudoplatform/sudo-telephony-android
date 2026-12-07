@@ -174,7 +174,7 @@ internal class DefaultSudoTelephonyClient(
      * and allow us to retry. The value of `version` doesn't need to be kept up-to-date with the
      * version of the code.
      */
-    private val version: String = "10.0.0"
+    private val version: String = "10.1.0"
 
     /** Signs the user in through the caller's callback before an operation, when one is set. */
     private val signInGuard = SignInGuard(sudoUserClient)
@@ -421,6 +421,10 @@ internal class DefaultSudoTelephonyClient(
         subscriptionService.unsubscribeAllFromPhoneMessages()
     }
 
+    @Deprecated(
+        "The archive is not encrypted. Import a password-protected archive instead.",
+        ReplaceWith("importKeys(archiveData, password)"),
+    )
     override suspend fun importKeys(archiveData: ByteArray) {
         logger.debug("importKeys")
         if (archiveData.isEmpty()) {
@@ -436,6 +440,29 @@ internal class DefaultSudoTelephonyClient(
         }
     }
 
+    override suspend fun importKeys(
+        archiveData: ByteArray,
+        password: String,
+    ) {
+        logger.debug("importKeys with password")
+        if (archiveData.isEmpty()) {
+            throw SudoTelephonyClient.CryptographicKeysException.InvalidArgumentException(
+                StringConstants.EMPTY_KEY_ARCHIVE_MSG,
+            )
+        }
+        requireArchivePassword(password)
+        try {
+            serviceKeyManager.importKeys(archiveData, password)
+        } catch (e: Throwable) {
+            logger.error("unexpected error $e")
+            throw ErrorTransformer.interpretCryptographicKeysException(e)
+        }
+    }
+
+    @Deprecated(
+        "The archive is not encrypted. Export a password-protected archive instead.",
+        ReplaceWith("exportKeys(password)"),
+    )
     override suspend fun exportKeys(): ByteArray {
         logger.debug("exportKeys")
         try {
@@ -443,6 +470,26 @@ internal class DefaultSudoTelephonyClient(
         } catch (e: Throwable) {
             logger.error("unexpected error $e")
             throw ErrorTransformer.interpretCryptographicKeysException(e)
+        }
+    }
+
+    override suspend fun exportKeys(password: String): ByteArray {
+        logger.debug("exportKeys with password")
+        requireArchivePassword(password)
+        try {
+            return serviceKeyManager.exportKeys(password)
+        } catch (e: Throwable) {
+            logger.error("unexpected error $e")
+            throw ErrorTransformer.interpretCryptographicKeysException(e)
+        }
+    }
+
+    /** Rejects an empty key archive [password], which would leave the archive unprotected. */
+    private fun requireArchivePassword(password: String) {
+        if (password.isEmpty()) {
+            throw SudoTelephonyClient.CryptographicKeysException.InvalidArgumentException(
+                StringConstants.EMPTY_KEY_ARCHIVE_PASSWORD_MSG,
+            )
         }
     }
 

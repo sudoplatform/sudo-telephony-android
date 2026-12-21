@@ -14,6 +14,7 @@ import com.sudoplatform.sudotelephony.SudoTelephonyClient.PhoneMessageException
 import com.sudoplatform.sudotelephony.api.ApiClient
 import com.sudoplatform.sudotelephony.graphql.fragment.SealedPhoneMessage
 import com.sudoplatform.sudotelephony.internal.data.common.StringConstants
+import com.sudoplatform.sudotelephony.internal.data.common.toLogSummary
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.ErrorTransformer
 import com.sudoplatform.sudotelephony.internal.data.phoneMessage.transformers.PhoneMessageBatchResultTransformer
 import com.sudoplatform.sudotelephony.internal.data.phoneMessage.transformers.PhoneMessageTransformer
@@ -51,7 +52,7 @@ internal class GraphQLPhoneMessageService(
             val queryResponse = apiClient.getPhoneMessageQuery(id)
 
             if (queryResponse.hasErrors()) {
-                logger.error("errors = ${queryResponse.errors}")
+                logger.error("errors = ${queryResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneMessageError(queryResponse.errors.first())
             }
 
@@ -110,7 +111,7 @@ internal class GraphQLPhoneMessageService(
             val queryResponse = query()
 
             if (queryResponse.hasErrors()) {
-                logger.error("errors = ${queryResponse.errors}")
+                logger.error("errors = ${queryResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneMessageError(queryResponse.errors.first())
             }
 
@@ -145,7 +146,7 @@ internal class GraphQLPhoneMessageService(
                 )
 
             if (mutationResponse.hasErrors()) {
-                logger.error("errors = ${mutationResponse.errors}")
+                logger.error("errors = ${mutationResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneMessageError(mutationResponse.errors.first())
             }
 
@@ -180,7 +181,7 @@ internal class GraphQLPhoneMessageService(
                 )
 
             if (mutationResponse.hasErrors()) {
-                logger.error("errors = ${mutationResponse.errors}")
+                logger.error("errors = ${mutationResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneMessageError(mutationResponse.errors.first())
             }
 

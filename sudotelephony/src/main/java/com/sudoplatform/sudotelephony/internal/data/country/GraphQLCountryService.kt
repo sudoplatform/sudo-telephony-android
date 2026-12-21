@@ -11,6 +11,7 @@ import com.sudoplatform.sudologging.Logger
 import com.sudoplatform.sudotelephony.SudoTelephonyClient.SupportedCountriesException
 import com.sudoplatform.sudotelephony.api.ApiClient
 import com.sudoplatform.sudotelephony.internal.data.common.StringConstants
+import com.sudoplatform.sudotelephony.internal.data.common.toLogSummary
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.ErrorTransformer
 import com.sudoplatform.sudotelephony.internal.domain.entities.country.CountryService
 
@@ -31,7 +32,7 @@ internal class GraphQLCountryService(
             val queryResponse = apiClient.getSupportedCountriesForTelephonyQuery()
 
             if (queryResponse.hasErrors()) {
-                logger.error("errors = ${queryResponse.errors}")
+                logger.error("errors = ${queryResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretSupportedCountriesError(queryResponse.errors.first())
             }
 

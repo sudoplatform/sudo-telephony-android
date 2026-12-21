@@ -7,6 +7,7 @@
 package com.sudoplatform.sudotelephony.types
 
 import android.os.Parcelable
+import com.sudoplatform.sudotelephony.internal.util.toRedactedString
 import kotlinx.parcelize.Parcelize
 import java.util.Date
 
@@ -48,6 +49,9 @@ data class BlockedPhoneNumber(
      */
     val sudoId: String?
         get() = owners.sudoId()
+
+    /** Describes the block with [phoneNumber] redacted, so it can be logged. */
+    override fun toString(): String = toRedactedString(::phoneNumber.name)
 }
 
 /**

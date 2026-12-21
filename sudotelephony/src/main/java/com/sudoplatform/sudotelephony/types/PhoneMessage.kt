@@ -7,6 +7,7 @@
 package com.sudoplatform.sudotelephony.types
 
 import android.os.Parcelable
+import com.sudoplatform.sudotelephony.internal.util.toRedactedString
 import kotlinx.parcelize.Parcelize
 import java.util.Date
 
@@ -114,6 +115,9 @@ data class PhoneMessage(
     /** ID of the Sudo that owns the message, or `null` when it belongs only to the user. */
     val sudoId: String?
         get() = owners.sudoId()
+
+    /** Describes the message with [remotePhoneNumber] and [body] redacted, so it can be logged. */
+    override fun toString(): String = toRedactedString(::remotePhoneNumber.name, ::body.name)
 }
 
 /**

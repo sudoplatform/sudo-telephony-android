@@ -16,3 +16,11 @@
 -keepclassmembers class com.sudoplatform.sudotelephony.** implements android.os.Parcelable {
     public static final ** CREATOR;
 }
+
+# The toString of some public types lists their fields by reflection and redacts sensitive ones
+# by name, so keep the names of the public types and their fields. If a field were renamed or
+# removed anyway, those types redact every value rather than print one.
+-keepnames class com.sudoplatform.sudotelephony.types.**
+-keepclassmembers class com.sudoplatform.sudotelephony.types.** {
+    <fields>;
+}

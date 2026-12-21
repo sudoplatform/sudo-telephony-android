@@ -8,6 +8,10 @@ package com.sudoplatform.sudotelephony.internal.data.phoneNumber
 
 import com.amazonaws.services.cognitoidentity.model.NotAuthorizedException
 import com.amazonaws.util.Base64
+import com.sudoplatform.sudologging.LogDetails
+import com.sudoplatform.sudologging.LogDriverInterface
+import com.sudoplatform.sudologging.LogLevel
+import com.sudoplatform.sudologging.Logger
 import com.sudoplatform.sudotelephony.BaseTests
 import com.sudoplatform.sudotelephony.SudoTelephonyClient.PhoneNumberException
 import com.sudoplatform.sudotelephony.api.ApiClient
@@ -22,6 +26,8 @@ import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumber.Provi
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumberSearch.PhoneNumberTypeEntity
 import com.sudoplatform.sudotelephony.types.PhoneNumberState
 import com.sudoplatform.sudouser.exceptions.HTTP_STATUS_CODE_KEY
+import io.kotlintest.matchers.string.shouldContain
+import io.kotlintest.matchers.string.shouldNotContain
 import io.kotlintest.shouldBe
 import io.kotlintest.shouldNotBe
 import io.kotlintest.shouldThrow
@@ -47,8 +53,9 @@ import com.sudoplatform.sudotelephony.graphql.type.PhoneNumberType as PhoneNumbe
 /**
  * Test the correct operation of [GraphQLPhoneNumberService]: the mutation carries the
  * caller's request and the public half of the key pair, the response fragment is transformed
- * to an entity, and GraphQL and throwable errors are interpreted into the expected
- * [PhoneNumberException] subclass.
+ * to an entity, GraphQL and throwable errors are interpreted into the expected
+ * [PhoneNumberException] subclass, and phone numbers, paging tokens, ownership proofs and the
+ * service's error messages are kept out of the log.
  */
 @RunWith(RobolectricTestRunner::class)
 class GraphQLPhoneNumberServiceTest : BaseTests() {
@@ -72,6 +79,42 @@ class GraphQLPhoneNumberServiceTest : BaseTests() {
             keyPair = keyPair,
         )
     }
+
+    /** Records every message a logger outputs, at every level, so tests can assert on the log. */
+    private class RecordingLogDriver : LogDriverInterface {
+        val messages = mutableListOf<String>()
+
+        override var logLevel: LogLevel = LogLevel.VERBOSE
+
+        override fun processDetails(details: LogDetails): String = "${details.level} ${details.message}"
+
+        override fun processDetailsDefault(details: LogDetails): String = processDetails(details)
+
+        override fun outputMessage(message: String) {
+            messages.add(message)
+        }
+
+        override fun outputError(
+            error: Error,
+            userInfo: Map<String, Any>?,
+        ) {
+            messages.add("$error $userInfo")
+        }
+    }
+
+    private val ownershipProofToken = "mockOwnershipProofToken"
+    private val nextToken = "mockNextToken"
+
+    private val logDriver by before { RecordingLogDriver() }
+
+    /** An instance whose log output is recorded at the most verbose level. */
+    private val loggingInstanceUnderTest by before {
+        GraphQLPhoneNumberService(mockApiClient, Logger("test", logDriver))
+    }
+
+    private val requestWithOwnershipProof by before { request.copy(ownershipProofToken = ownershipProofToken) }
+
+    private val log: String get() = logDriver.messages.joinToString("\n")
 
     @After
     fun fini() {
@@ -388,6 +431,52 @@ class GraphQLPhoneNumberServiceTest : BaseTests() {
             shouldThrow<PhoneNumberException.UnknownException> {
                 instanceUnderTest.provision(request)
             }
+
+            verify(mockApiClient).provisionPhoneNumberMutation(any())
+        }
+
+    @Test
+    fun `provision() should not log the phone number or ownership proof`() =
+        runTest {
+            mockApiClient.stub {
+                onBlocking { provisionPhoneNumberMutation(any()) } doReturn
+                    DataFactory.provisionPhoneNumberMutationResponse()
+            }
+
+            loggingInstanceUnderTest.provision(requestWithOwnershipProof)
+
+            log shouldContain "provisionPhoneNumber"
+            log shouldNotContain requestWithOwnershipProof.phoneNumber
+            log shouldNotContain ownershipProofToken
+
+            verify(mockApiClient).provisionPhoneNumberMutation(any())
+        }
+
+    @Test
+    fun `provision() should log only the type and status of a service error`() =
+        runTest {
+            val phoneNumber = requestWithOwnershipProof.phoneNumber
+            mockApiClient.stub {
+                onBlocking { provisionPhoneNumberMutation(any()) } doReturn
+                    DataFactory.provisionPhoneNumberErrorResponse(
+                        DataFactory.graphQLError(
+                            message = "Number $phoneNumber is unavailable for proof $ownershipProofToken",
+                            extensions =
+                                mapOf(
+                                    StringConstants.ERROR_TYPE to StringConstants.ERROR_PHONE_NUMBER_UNAVAILABLE,
+                                    HTTP_STATUS_CODE_KEY to 409,
+                                ),
+                        ),
+                    )
+            }
+
+            shouldThrow<PhoneNumberException.PhoneNumberUnavailableException> {
+                loggingInstanceUnderTest.provision(requestWithOwnershipProof)
+            }
+
+            log shouldContain "${StringConstants.ERROR_PHONE_NUMBER_UNAVAILABLE} (HTTP 409)"
+            log shouldNotContain phoneNumber
+            log shouldNotContain ownershipProofToken
 
             verify(mockApiClient).provisionPhoneNumberMutation(any())
         }
@@ -778,6 +867,23 @@ class GraphQLPhoneNumberServiceTest : BaseTests() {
         }
 
     @Test
+    fun `list() should not log the paging token`() =
+        runTest {
+            mockApiClient.stub {
+                onBlocking { listPhoneNumbersQuery(any()) } doReturn
+                    DataFactory.listPhoneNumbersQueryResponse(nextToken = "mockReturnedNextToken")
+            }
+
+            loggingInstanceUnderTest.list(ListPhoneNumbersInput(limit = 5, nextToken = nextToken))
+
+            log shouldContain "hasNextToken: true"
+            log shouldNotContain nextToken
+            log shouldNotContain request.phoneNumber
+
+            verify(mockApiClient).listPhoneNumbersQuery(any())
+        }
+
+    @Test
     fun `listForSudoId() should return the mapped page and its next token`() =
         runTest {
             mockApiClient.stub {
@@ -894,6 +1000,23 @@ class GraphQLPhoneNumberServiceTest : BaseTests() {
             shouldThrow<PhoneNumberException.UnknownException> {
                 instanceUnderTest.listForSudoId(ListPhoneNumbersForSudoIdInput(sudoId = "mockSudoId"))
             }
+
+            verify(mockApiClient).listPhoneNumbersForSudoIdQuery(any())
+        }
+
+    @Test
+    fun `listForSudoId() should not log the paging token`() =
+        runTest {
+            mockApiClient.stub {
+                onBlocking { listPhoneNumbersForSudoIdQuery(any()) } doReturn
+                    DataFactory.listPhoneNumbersForSudoIdQueryResponse(nextToken = "mockReturnedNextToken")
+            }
+
+            loggingInstanceUnderTest.listForSudoId(ListPhoneNumbersForSudoIdInput(sudoId = "mockSudoId", nextToken = nextToken))
+
+            log shouldContain "hasNextToken: true"
+            log shouldNotContain nextToken
+            log shouldNotContain request.phoneNumber
 
             verify(mockApiClient).listPhoneNumbersForSudoIdQuery(any())
         }

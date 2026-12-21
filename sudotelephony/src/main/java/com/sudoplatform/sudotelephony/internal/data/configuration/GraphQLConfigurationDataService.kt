@@ -11,6 +11,7 @@ import com.sudoplatform.sudologging.Logger
 import com.sudoplatform.sudotelephony.SudoTelephonyClient.ConfigurationDataException
 import com.sudoplatform.sudotelephony.api.ApiClient
 import com.sudoplatform.sudotelephony.internal.data.common.StringConstants
+import com.sudoplatform.sudotelephony.internal.data.common.toLogSummary
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.ErrorTransformer
 import com.sudoplatform.sudotelephony.internal.data.configuration.transformers.ConfigurationDataTransformer
 import com.sudoplatform.sudotelephony.internal.domain.entities.configuration.ConfigurationDataEntity
@@ -33,7 +34,7 @@ internal class GraphQLConfigurationDataService(
             val queryResponse = apiClient.getTelephonyConfigQuery()
 
             if (queryResponse.hasErrors()) {
-                logger.error("errors = ${queryResponse.errors}")
+                logger.error("errors = ${queryResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretConfigurationDataError(queryResponse.errors.first())
             }
 

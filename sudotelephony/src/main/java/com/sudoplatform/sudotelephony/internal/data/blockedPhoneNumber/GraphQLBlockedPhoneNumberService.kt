@@ -17,6 +17,7 @@ import com.sudoplatform.sudotelephony.graphql.type.UnblockPhoneNumbersInput
 import com.sudoplatform.sudotelephony.internal.data.blockedPhoneNumber.transformers.BlockedPhoneNumberBatchResultTransformer
 import com.sudoplatform.sudotelephony.internal.data.blockedPhoneNumber.transformers.BlockedPhoneNumberTransformer
 import com.sudoplatform.sudotelephony.internal.data.common.StringConstants
+import com.sudoplatform.sudotelephony.internal.data.common.toLogSummary
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.ErrorTransformer
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.SealedAttributeTransformer
 import com.sudoplatform.sudotelephony.internal.domain.entities.blockedPhoneNumber.BlockPhoneNumbersRequest
@@ -56,7 +57,7 @@ internal class GraphQLBlockedPhoneNumberService(
                     ),
                 )
             if (mutationResponse.hasErrors()) {
-                logger.error("errors = ${mutationResponse.errors}")
+                logger.error("errors = ${mutationResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretBlockedPhoneNumberError(mutationResponse.errors.first())
             }
             val result = mutationResponse.data?.blockPhoneNumbers
@@ -88,7 +89,7 @@ internal class GraphQLBlockedPhoneNumberService(
                     UnblockPhoneNumbersInput(ids = ids),
                 )
             if (mutationResponse.hasErrors()) {
-                logger.error("errors = ${mutationResponse.errors}")
+                logger.error("errors = ${mutationResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretBlockedPhoneNumberError(mutationResponse.errors.first())
             }
             val result = mutationResponse.data?.unblockPhoneNumbers
@@ -124,7 +125,7 @@ internal class GraphQLBlockedPhoneNumberService(
         try {
             val queryResponse = apiClient.listBlockedPhoneNumbersQuery(queryInput)
             if (queryResponse.hasErrors()) {
-                logger.error("errors = ${queryResponse.errors}")
+                logger.error("errors = ${queryResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretBlockedPhoneNumberError(queryResponse.errors.first())
             }
             queryResponse.data?.let { data ->

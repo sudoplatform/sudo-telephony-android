@@ -12,6 +12,7 @@ import com.sudoplatform.sudologging.Logger
 import com.sudoplatform.sudotelephony.SudoTelephonyClient.PhoneNumberSearchException
 import com.sudoplatform.sudotelephony.api.ApiClient
 import com.sudoplatform.sudotelephony.internal.data.common.StringConstants
+import com.sudoplatform.sudotelephony.internal.data.common.toLogSummary
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.ErrorTransformer
 import com.sudoplatform.sudotelephony.internal.data.phoneNumberSearch.transformers.PhoneNumberSearchTransformer
 import com.sudoplatform.sudotelephony.internal.domain.entities.phoneNumberSearch.PhoneNumberSearchEntity
@@ -43,7 +44,7 @@ internal class GraphQLPhoneNumberSearchService(
             val queryResponse = apiClient.searchAvailablePhoneNumbersQuery(queryInput)
 
             if (queryResponse.hasErrors()) {
-                logger.error("errors = ${queryResponse.errors}")
+                logger.error("errors = ${queryResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneNumberSearchError(queryResponse.errors.first())
             }
 

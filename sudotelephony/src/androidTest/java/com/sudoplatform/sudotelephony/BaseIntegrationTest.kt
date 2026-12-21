@@ -271,6 +271,9 @@ abstract class BaseIntegrationTest {
                 Entitlement("sudoplatform.telephony.serviceUserEntitled", "test", 1),
                 Entitlement("sudoplatform.telephony.phoneNumberMaxPerUser", "test", 2),
                 Entitlement("sudoplatform.telephony.phoneNumberMaxPerSudo", "test", 1),
+                Entitlement("sudoplatform.telephony.phoneNumberProvisionRatePerUser", "test", 20),
+                Entitlement("sudoplatform.telephony.phoneMessageReceiveUserEntitled", "test", 1),
+                Entitlement("sudoplatform.telephony.phoneMessageRatePerUser", "test", 100),
                 Entitlement("sudoplatform.sudo.max", "test", 10),
             )
 

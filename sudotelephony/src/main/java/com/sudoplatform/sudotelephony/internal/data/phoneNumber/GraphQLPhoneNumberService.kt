@@ -15,6 +15,7 @@ import com.sudoplatform.sudotelephony.SudoTelephonyClient.PhoneNumberException
 import com.sudoplatform.sudotelephony.api.ApiClient
 import com.sudoplatform.sudotelephony.graphql.fragment.PhoneNumber
 import com.sudoplatform.sudotelephony.internal.data.common.StringConstants
+import com.sudoplatform.sudotelephony.internal.data.common.toLogSummary
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.ErrorTransformer
 import com.sudoplatform.sudotelephony.internal.data.common.transformers.PublicKeyFormatTransformer
 import com.sudoplatform.sudotelephony.internal.data.phoneNumber.transformers.PhoneNumberTransformer
@@ -40,7 +41,7 @@ internal class GraphQLPhoneNumberService(
     private val logger: Logger,
 ) : PhoneNumberService {
     override suspend fun provision(request: ProvisionPhoneNumberRequest): PhoneNumberEntity {
-        logger.debug("provisionPhoneNumber phoneNumber: ${request.phoneNumber}")
+        logger.debug("provisionPhoneNumber searchId: ${request.searchId}")
 
         // Only the public half of the key pair is sent; the private key stays on the device.
         val keyInput =
@@ -72,7 +73,7 @@ internal class GraphQLPhoneNumberService(
             val mutationResponse = apiClient.provisionPhoneNumberMutation(mutationInput)
 
             if (mutationResponse.hasErrors()) {
-                logger.error("errors = ${mutationResponse.errors}")
+                logger.error("errors = ${mutationResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneNumberError(mutationResponse.errors.first())
             }
 
@@ -101,7 +102,7 @@ internal class GraphQLPhoneNumberService(
             val mutationResponse = apiClient.deprovisionPhoneNumberMutation(id)
 
             if (mutationResponse.hasErrors()) {
-                logger.error("errors = ${mutationResponse.errors}")
+                logger.error("errors = ${mutationResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneNumberError(mutationResponse.errors.first())
             }
 
@@ -130,7 +131,7 @@ internal class GraphQLPhoneNumberService(
             val queryResponse = apiClient.getPhoneNumberQuery(id)
 
             if (queryResponse.hasErrors()) {
-                logger.error("errors = ${queryResponse.errors}")
+                logger.error("errors = ${queryResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneNumberError(queryResponse.errors.first())
             }
 
@@ -148,7 +149,7 @@ internal class GraphQLPhoneNumberService(
     }
 
     override suspend fun list(input: ListPhoneNumbersInputEntity): ListPhoneNumbersOutput {
-        logger.debug("listPhoneNumbers input: $input")
+        logger.debug("listPhoneNumbers limit: ${input.limit} hasNextToken: ${input.nextToken != null}")
 
         // Omit the paging fields the caller left unset so the service applies its defaults.
         val queryInput =
@@ -163,7 +164,7 @@ internal class GraphQLPhoneNumberService(
     }
 
     override suspend fun listForSudoId(input: ListPhoneNumbersForSudoIdInputEntity): ListPhoneNumbersOutput {
-        logger.debug("listPhoneNumbersForSudoId input: $input")
+        logger.debug("listPhoneNumbersForSudoId sudoId: ${input.sudoId} limit: ${input.limit} hasNextToken: ${input.nextToken != null}")
 
         // Omit the paging fields the caller left unset so the service applies its defaults.
         val queryInput =
@@ -186,7 +187,7 @@ internal class GraphQLPhoneNumberService(
             val queryResponse = query()
 
             if (queryResponse.hasErrors()) {
-                logger.error("errors = ${queryResponse.errors}")
+                logger.error("errors = ${queryResponse.errors.toLogSummary()}")
                 throw ErrorTransformer.interpretPhoneNumberError(queryResponse.errors.first())
             }
 

@@ -7,6 +7,7 @@
 package com.sudoplatform.sudotelephony.types
 
 import android.os.Parcelable
+import com.sudoplatform.sudotelephony.internal.util.toRedactedString
 import kotlinx.parcelize.Parcelize
 import java.util.Date
 
@@ -43,4 +44,7 @@ data class PhoneMessageReceivedNotification(
     val bodyTruncated: Boolean,
     val mediaOmitted: Boolean,
     val receivedAt: Date,
-) : Parcelable
+) : Parcelable {
+    /** Describes the notification with [remotePhoneNumber] and [bodyPreview] redacted, so it can be logged. */
+    override fun toString(): String = toRedactedString(::remotePhoneNumber.name, ::bodyPreview.name)
+}

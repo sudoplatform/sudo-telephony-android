@@ -103,6 +103,7 @@ $dokka.location:com.sudoplatform.sudotelephony.types/BlockedPhoneNumber/owners/#
 $dokka.location:com.sudoplatform.sudotelephony.types/BlockedPhoneNumber/phoneNumber/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-blocked-phone-number/phone-number.html
 $dokka.location:com.sudoplatform.sudotelephony.types/BlockedPhoneNumber/phoneNumberId/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-blocked-phone-number/phone-number-id.html
 $dokka.location:com.sudoplatform.sudotelephony.types/BlockedPhoneNumber/sudoId/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-blocked-phone-number/sudo-id.html
+$dokka.location:com.sudoplatform.sudotelephony.types/BlockedPhoneNumber/toString/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-blocked-phone-number/to-string.html
 $dokka.location:com.sudoplatform.sudotelephony.types/BlockedPhoneNumber/updatedAt/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-blocked-phone-number/updated-at.html
 $dokka.location:com.sudoplatform.sudotelephony.types/BlockedPhoneNumber/version/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-blocked-phone-number/version.html
 $dokka.location:com.sudoplatform.sudotelephony.types/BlockedPhoneNumberBatchResult///PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-blocked-phone-number-batch-result/index.html
@@ -201,6 +202,7 @@ $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessage/remotePhoneNum
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessage/seen/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message/seen.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessage/segmentCount/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message/segment-count.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessage/sudoId/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message/sudo-id.html
+$dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessage/toString/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message/to-string.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessage/type/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message/type.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessage/updatedAt/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message/updated-at.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessage/version/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message/version.html
@@ -246,6 +248,7 @@ $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessageReceivedNotific
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessageReceivedNotification/receivedAt/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message-received-notification/received-at.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessageReceivedNotification/remotePhoneNumber/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message-received-notification/remote-phone-number.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessageReceivedNotification/sudoId/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message-received-notification/sudo-id.html
+$dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessageReceivedNotification/toString/#/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message-received-notification/to-string.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessageType.Sms///PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message-type/-sms/index.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessageType.Unknown///PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message-type/-unknown/index.html
 $dokka.location:com.sudoplatform.sudotelephony.types/PhoneMessageType.Unknown/Unknown/#kotlin.String/PointingToDeclaration/sudotelephony/com.sudoplatform.sudotelephony.types/-phone-message-type/-unknown/-unknown.html
